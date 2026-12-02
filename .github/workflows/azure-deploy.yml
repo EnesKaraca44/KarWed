@@ -15,8 +15,8 @@ on:
   workflow_dispatch:   # GitHub > Actions sekmesinden elle de çalıştırılabilir
 
 env:
-  AZURE_WEBAPP_NAME: karwed        # <-- Azure'daki App Service adı
-  DOTNET_VERSION: '8.0.x'
+  AZURE_WEBAPP_NAME: karwed-2026      # <-- Azure'daki App Service adı
+  DOTNET_VERSION: '10.0.x'
 
 jobs:
   build:
@@ -26,7 +26,7 @@ jobs:
       - name: Kodu indir
         uses: actions/checkout@v4
 
-      - name: .NET 8 kur
+      - name: .NET 10 kur
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
