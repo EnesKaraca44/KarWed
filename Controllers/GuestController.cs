@@ -123,11 +123,17 @@ namespace dugunsalonu.Controllers
                     Message = model.Message,
                     PhotoPath = null,
                     UploadedAt = DateTime.Now,
-                    IsApproved = true
+                    IsApproved = false, // Mesajlar da moderasyon onayı beklemeli
+                    GuestSessionId = model.GuestSessionId
                 });
                 await _context.SaveChangesAsync();
-                TempData["SuccessMessage"] = "Mesajınız gönderildi!";
-                return RedirectToAction("Index", new { slug = slug });
+
+                // Admin paneline bildirim gönder
+                var pendingCount = await _context.GuestEntries.CountAsync(e => e.EventId == weddingEvent.Id && !e.IsApproved);
+                await _adminHub.Clients.Group($"event-{weddingEvent.Id}").SendAsync("NewPendingItems", pendingCount);
+
+                TempData["SuccessMessage"] = "Mesajınız gönderildi. Onaylandıktan sonra ekrana yansıyacaktır.";
+                return RedirectToAction("Success", new { slug = slug });
             }
 
             if (filesToUpload.Count == 0)
@@ -169,7 +175,8 @@ namespace dugunsalonu.Controllers
                         Message = model.Message,
                         PhotoPath = filePath,
                         UploadedAt = DateTime.Now,
-                        IsApproved = false  // Moderasyon onayı bekleyecek
+                        IsApproved = false,  // Moderasyon onayı bekleyecek
+                        GuestSessionId = model.GuestSessionId
                     };
                     _context.GuestEntries.Add(guestEntry);
                     successCount++;
@@ -197,12 +204,22 @@ namespace dugunsalonu.Controllers
                 TempData["SuccessMessage"] = successCount == 1
                     ? "Fotoğrafınız yüklendi. Onaylandıktan sonra albümde görünecektir."
                     : $"{successCount} fotoğraf yüklendi. Onaylandıktan sonra albümde görünecektir.";
-                return RedirectToAction("Index", new { slug = slug });
+                return RedirectToAction("Success", new { slug = slug });
             }
 
             ModelState.AddModelError(string.Empty, lastError ?? "Yükleme sırasında bir hata oluştu.");
             ViewBag.Event = weddingEvent;
             return View(new GuestEntryViewModel { EventId = weddingEvent.Id });
+        }
+        // GET: Guest/Success/SLUG
+        [HttpGet("event/{slug}/success")]
+        public async Task<IActionResult> Success(string slug)
+        {
+            var weddingEvent = await _context.WeddingEvents.FirstOrDefaultAsync(e => e.Slug == slug);
+            if (weddingEvent == null) return NotFound();
+
+            ViewBag.Event = weddingEvent;
+            return View();
         }
     }
 }

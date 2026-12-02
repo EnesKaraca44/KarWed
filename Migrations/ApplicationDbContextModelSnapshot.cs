@@ -232,6 +232,9 @@ namespace dugunsalonu.Migrations
                     b.Property<string>("GuestName")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("GuestSessionId")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<bool>("IsApproved")
                         .HasColumnType("bit");
 

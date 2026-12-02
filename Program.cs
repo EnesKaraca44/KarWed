@@ -46,18 +46,32 @@ builder.Services.ConfigureApplicationCookie(options =>
 
 builder.Services.AddSignalR();
 
+// Azure App Service, HTTPS'i önündeki proxy'de sonlandırır.
+// Uygulamanın isteğin aslında HTTPS ile geldiğini anlaması için X-Forwarded-* başlıklarını okuyoruz.
+builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+                             | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 var app = builder.Build();
+
+app.UseForwardedHeaders();
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
+
+    // Azure'da (Production) tüm trafik HTTPS'e yönlendirilir.
+    // Geliştirme ortamında kapalı kalır ki aynı WiFi'deki telefondan http ile test edilebilsin.
+    app.UseHttpsRedirection();
 }
 
-// app.UseHttpsRedirection(); // Telefondan test için geçici olarak kapatıldı
 app.UseStaticFiles();
 
 app.UseRouting();
@@ -71,6 +85,7 @@ app.MapControllerRoute(
 
 app.MapHub<dugunsalonu.Hubs.SlideshowHub>("/slideshowHub");
 app.MapHub<dugunsalonu.Hubs.AdminHub>("/adminHub");
+app.MapHub<dugunsalonu.Hubs.GuestHub>("/guestHub");
 
 // Seed Database
 using (var scope = app.Services.CreateScope())

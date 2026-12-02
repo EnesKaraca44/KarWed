@@ -182,13 +182,22 @@
             div.className = 'slide';
             if (slides.length === 0) div.classList.add('active');
             
-            let html = `<img src="${photoPath}" alt="New Photo">`;
+            const img = document.createElement('img');
+            img.src = photoPath || '';
+            img.alt = 'Wedding Photo';
+            div.appendChild(img);
+
             if (message) {
-                html += `<div class="message-box">"${message}"</div>`;
+                const msgDiv = document.createElement('div');
+                msgDiv.className = 'message-box';
+                msgDiv.textContent = `"${message}"`;
+                div.appendChild(msgDiv);
             }
-            html += `<div class="sender-name">${guestName || 'Misafir'}</div>`;
-            
-            div.innerHTML = html;
+
+            const nameDiv = document.createElement('div');
+            nameDiv.className = 'sender-name';
+            nameDiv.textContent = guestName || 'Misafir';
+            div.appendChild(nameDiv);
             container.appendChild(div);
 
             // Listeyi güncelle

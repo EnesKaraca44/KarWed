@@ -22,5 +22,7 @@ namespace dugunsalonu.ViewModels
 
         /// <summary>Tek dosya için geriye dönük uyumluluk (eski formlar)</summary>
         public IFormFile? Photo { get; set; }
+        
+        public string? GuestSessionId { get; set; }
     }
 }

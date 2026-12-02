@@ -7,7 +7,15 @@
     @Html.AntiForgeryToken()
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h2>Moderasyon: <span class="text-primary">@ViewBag.EventName</span></h2>
-        <a asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Geri Dön</a>
+        <div>
+            <button onclick="approveAll()" class="btn btn-success me-2" id="btn-approve-all" @(Model.Any() ? "" : "disabled")>
+                <i class="bi bi-check-all"></i> Hepsini Onayla
+            </button>
+            <button onclick="rejectAll()" class="btn btn-danger me-2" id="btn-reject-all" @(Model.Any() ? "" : "disabled")>
+                <i class="bi bi-trash"></i> Hepsini Reddet
+            </button>
+            <a asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Geri Dön</a>
+        </div>
     </div>
 
     @if (!Model.Any())
@@ -55,14 +63,44 @@
         }
         function approve(id) {
             $.post('/Admin/Approve/' + id, { __RequestVerificationToken: getToken() })
-                .done(function() { $('#card-' + id).fadeOut(); })
+                .done(function() { 
+                    $('#card-' + id).fadeOut(); 
+                    checkButtons();
+                })
                 .fail(function() { alert('Onaylama başarısız. Sayfayı yenileyip tekrar deneyin.'); });
         }
         function reject(id) {
             if (!confirm('Kalıcı olarak silinecek. Emin misiniz?')) return;
             $.post('/Admin/Reject/' + id, { __RequestVerificationToken: getToken() })
-                .done(function() { $('#card-' + id).fadeOut(); })
+                .done(function() { 
+                    $('#card-' + id).fadeOut(); 
+                    checkButtons();
+                })
                 .fail(function() { alert('Reddetme başarısız. Sayfayı yenileyip tekrar deneyin.'); });
+        }
+        function approveAll() {
+            if (!confirm('Tüm bekleyen fotoğrafları onaylamak istediğinize emin misiniz?')) return;
+            $.post('/Admin/ApproveAll/' + eventId, { __RequestVerificationToken: getToken() })
+                .done(function() { location.reload(); })
+                .fail(function() { alert('İşlem başarısız.'); });
+        }
+        function rejectAll() {
+            if (!confirm('Tüm bekleyen fotoğrafları reddetmek (silmek) istediğinize emin misiniz?')) return;
+            $.post('/Admin/RejectAll/' + eventId, { __RequestVerificationToken: getToken() })
+                .done(function() { location.reload(); })
+                .fail(function() { alert('İşlem başarısız.'); });
+        }
+        function checkButtons() {
+            setTimeout(function() {
+                var count = $('#moderation-grid').find('[id^="card-"]:visible').length;
+                if (count === 0) {
+                    $('#btn-approve-all, #btn-reject-all').prop('disabled', true);
+                    $('#empty-moderation-alert').fadeIn();
+                } else {
+                    $('#btn-approve-all, #btn-reject-all').prop('disabled', false);
+                    $('#empty-moderation-alert').hide();
+                }
+            }, 500);
         }
         function renderCard(item) {
             return '<div class="col-md-4 col-lg-3 mb-4" id="card-' + item.id + '">' +
@@ -92,7 +130,10 @@
                         added = true;
                     }
                 });
-                if (added) $('#empty-moderation-alert').hide();
+                if (added) {
+                    $('#empty-moderation-alert').hide();
+                    checkButtons();
+                }
             });
         }
         if (eventId) {

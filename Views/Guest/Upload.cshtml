@@ -240,8 +240,20 @@
       </div>
     </div>
 
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
     <script>
+        // Set GuestSessionId for both forms
+        $(document).ready(function() {
+            var gsid = getGuestSessionId();
+            $('form').each(function() {
+                if ($(this).find('input[name="GuestSessionId"]').length === 0) {
+                    $(this).append('<input type="hidden" name="GuestSessionId" value="' + gsid + '" />');
+                }
+            });
+        });
+
         function handlePhotoSelect(e) {
             var input = e.target;
             var files = input.files;

@@ -1,0 +1,69 @@
+# main dalına her push yapıldığında uygulamayı derleyip Azure App Service'e yayınlar.
+#
+# Kurulum (bir kez):
+#   1. Azure Portal > App Service > Overview > "Download publish profile" ile dosyayı indir.
+#      (İndirme butonu pasifse: Configuration > General settings > "SCM Basic Auth Publishing Credentials" = On)
+#   2. GitHub repo > Settings > Secrets and variables > Actions > New repository secret
+#      Name: AZURE_WEBAPP_PUBLISH_PROFILE   Value: indirilen dosyanın tüm içeriği
+#   3. Aşağıdaki AZURE_WEBAPP_NAME değerini Azure'daki uygulamanın adıyla değiştir.
+
+name: Azure App Service'e Deploy
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:   # GitHub > Actions sekmesinden elle de çalıştırılabilir
+
+env:
+  AZURE_WEBAPP_NAME: karwed        # <-- Azure'daki App Service adı
+  DOTNET_VERSION: '8.0.x'
+
+jobs:
+  build:
+    name: Derle ve paketle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu indir
+        uses: actions/checkout@v4
+
+      - name: .NET 8 kur
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Paketleri geri yükle
+        run: dotnet restore dugunsalonu.csproj
+
+      - name: Derle
+        run: dotnet build dugunsalonu.csproj --configuration Release --no-restore
+
+      - name: Yayın paketi oluştur
+        run: dotnet publish dugunsalonu.csproj --configuration Release --no-build --output ./publish
+
+      - name: Paketi sonraki adıma aktar
+        uses: actions/upload-artifact@v4
+        with:
+          name: webapp
+          path: ./publish
+
+  deploy:
+    name: Azure'a yayınla
+    runs-on: ubuntu-latest
+    needs: build
+    environment:
+      name: Production
+      url: ${{ steps.deploy.outputs.webapp-url }}
+    steps:
+      - name: Paketi al
+        uses: actions/download-artifact@v4
+        with:
+          name: webapp
+          path: ./publish
+
+      - name: Azure App Service'e deploy et
+        id: deploy
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: ./publish

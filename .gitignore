@@ -482,3 +482,14 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# --- Proje özel ---
+# Misafirlerin yüklediği fotoğraflar (sunucuda oluşur, repoya girmez)
+wwwroot/uploads/
+# Yerel derleme logları ve demo video scriptleri
+build_errors*.txt
+build_log.txt
+build_output.txt
+screenshots_list*.txt
+create_*video*.py
+create_mp4_demo.py

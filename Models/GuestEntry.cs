@@ -26,5 +26,7 @@ namespace dugunsalonu.Models
         public DateTime UploadedAt { get; set; } = DateTime.Now;
 
         public bool IsApproved { get; set; } = false; // Moderasyon için varsayılan false
+
+        public string? GuestSessionId { get; set; } // Hangi tarayıcıdan yüklendiğini takip etmek için
     }
 }
