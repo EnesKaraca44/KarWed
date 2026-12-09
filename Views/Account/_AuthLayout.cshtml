@@ -1,0 +1,167 @@
+@* Hesap sayfaları (giriş, kayıt, şifre sıfırlama, erişim engeli ...) için markalı, bağımsız yerleşim.
+   "Aside" bölümü tanımlanırsa masaüstünde iki sütunlu kart (solda marka paneli) gösterilir.
+   Mobilde marka paneli gizlenir, üstte küçük logo kalır; içerik asla kırpılmaz (min-height + margin:auto). *@
+@{
+    var title = ViewData["Title"] as string;
+    var hasAside = IsSectionDefined("Aside");
+    var status = TempData["AccountStatus"] as string;
+    var error = TempData["AccountError"] as string;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#764ba2" />
+    <title>@(string.IsNullOrEmpty(title) ? "KarWed" : title + " - KarWed")</title>
+    <link rel="icon" href="~/img/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate icon" href="~/favicon.ico" />
+    <link rel="apple-touch-icon" href="~/img/apple-touch-icon.png" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/brand.css" asp-append-version="true" />
+    <style>
+        html, body { min-height: 100%; }
+        body.kw-auth {
+            margin: 0;
+            min-height: 100vh;
+            min-height: 100dvh;
+            background: linear-gradient(135deg, #5a4fcf 0%, #764ba2 55%, #5d3a86 100%);
+            background-attachment: fixed;
+            display: flex;
+            flex-direction: column;
+        }
+        .kw-auth-wrap {
+            flex: 1 0 auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 1.25rem 0.85rem 1rem;
+            width: 100%;
+        }
+        .kw-auth-top {
+            width: 100%;
+            max-width: 980px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+        .kw-auth-top .kw-brand { color: #fff; font-size: 1.5rem; }
+        .kw-auth-top .kw-auth-home { color: #fff; font-weight: 600; font-size: 0.9rem; text-decoration: none; opacity: 0.95; }
+        .kw-auth-top .kw-auth-home:hover { text-decoration: underline; }
+
+        .kw-auth-card {
+            margin: auto 0; /* dikeyde ortala, ama taşarsa üstten kırpma */
+            width: 100%;
+            max-width: 480px;
+            background: #fff;
+            border-radius: var(--kw-radius-lg);
+            box-shadow: var(--kw-shadow-lg);
+            overflow: hidden;
+            display: flex;
+        }
+        .kw-auth-card.has-aside { max-width: 980px; }
+        .kw-auth-main { flex: 1 1 auto; padding: 2rem 1.35rem; min-width: 0; }
+        .kw-auth-aside { display: none; }
+        .kw-auth-main h1 { font-size: 1.6rem; font-weight: 800; color: var(--kw-dark); letter-spacing: -0.02em; margin-bottom: 0.35rem; }
+        .kw-auth-lead { color: var(--kw-muted); margin-bottom: 1.5rem; }
+        .kw-auth-icon {
+            width: 64px; height: 64px; border-radius: 50%;
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 1.8rem; margin-bottom: 1rem;
+            background: rgba(var(--kw-primary-rgb), 0.1); color: var(--kw-primary);
+        }
+        .kw-auth-icon.danger { background: rgba(220, 53, 69, 0.1); color: var(--kw-danger); }
+        .kw-auth-icon.success { background: rgba(25, 135, 84, 0.12); color: var(--kw-success); }
+        .kw-auth-switch { text-align: center; margin-top: 1.5rem; color: var(--kw-muted); font-size: 0.95rem; }
+        .kw-auth-switch a, .kw-link { color: var(--kw-primary); font-weight: 600; text-decoration: none; }
+        .kw-auth-switch a:hover, .kw-link:hover { text-decoration: underline; color: var(--kw-primary-dark); }
+        .kw-auth-footer {
+            text-align: center;
+            color: rgba(255, 255, 255, 0.92);
+            font-size: 0.85rem;
+            padding: 1rem 0.75rem 1.25rem;
+        }
+        .kw-auth-footer a { color: #fff; text-decoration: none; margin: 0 0.4rem; }
+        .kw-auth-footer a:hover { text-decoration: underline; }
+
+        @@media (min-width: 576px) {
+            .kw-auth-main { padding: 2.5rem 2.5rem; }
+        }
+        @@media (min-width: 992px) {
+            .kw-auth-wrap { padding-top: 2rem; }
+            .kw-auth-card.has-aside .kw-auth-aside {
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                flex: 0 0 44%;
+                padding: 3rem 2.75rem;
+                color: #fff;
+                background: var(--kw-gradient);
+                position: relative;
+            }
+            .kw-auth-card.has-aside .kw-auth-main { padding: 3rem 3.25rem; }
+        }
+        .kw-auth-aside h2 { font-weight: 800; font-size: 1.9rem; letter-spacing: -0.02em; margin-bottom: 0.75rem; }
+        .kw-auth-aside p { color: rgba(255, 255, 255, 0.92); }
+        .kw-auth-aside ul { list-style: none; padding: 0; margin: 1.5rem 0 0; }
+        .kw-auth-aside li { display: flex; gap: 0.65rem; align-items: flex-start; margin-bottom: 0.9rem; color: #fff; }
+        .kw-auth-aside li .bi { font-size: 1.15rem; line-height: 1.4; }
+    </style>
+    <partial name="_AccountStyles" />
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body class="kw-auth">
+    <div class="kw-auth-wrap">
+        <header class="kw-auth-top">
+            <a class="kw-brand" href="@Url.Action("Index", "Home")" aria-label="KarWed ana sayfa">
+                <i class="bi bi-camera-fill" aria-hidden="true"></i> KarWed
+            </a>
+            <a class="kw-auth-home" href="@Url.Action("Index", "Home")"><i class="bi bi-arrow-left" aria-hidden="true"></i> Ana sayfa</a>
+        </header>
+
+        <main class="kw-auth-card @(hasAside ? "has-aside" : "")">
+            @if (hasAside)
+            {
+                <aside class="kw-auth-aside">
+                    @await RenderSectionAsync("Aside", required: false)
+                </aside>
+            }
+            <section class="kw-auth-main">
+                @if (!string.IsNullOrEmpty(status))
+                {
+                    <div class="alert alert-success d-flex gap-2 align-items-start" role="status">
+                        <i class="bi bi-check-circle-fill mt-1" aria-hidden="true"></i><span>@status</span>
+                    </div>
+                }
+                @if (!string.IsNullOrEmpty(error))
+                {
+                    <div class="alert alert-danger d-flex gap-2 align-items-start" role="alert">
+                        <i class="bi bi-exclamation-octagon-fill mt-1" aria-hidden="true"></i><span>@error</span>
+                    </div>
+                }
+                @RenderBody()
+            </section>
+        </main>
+    </div>
+
+    <footer class="kw-auth-footer">
+        &copy; @dugunsalonu.Services.AppTime.Now.Year KarWed
+        <span aria-hidden="true">·</span>
+        <a href="@Url.Action("Privacy", "Home")">Gizlilik ve KVKK</a>
+        <span aria-hidden="true">·</span>
+        <a href="@Url.Action("Index", "Home")">Ana sayfa</a>
+    </footer>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <partial name="_AccountScripts" />
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

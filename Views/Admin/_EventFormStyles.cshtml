@@ -1,0 +1,19 @@
+@* Etkinlik formlarının ortak stilleri (CreateEvent, EditEvent). *@
+<style>
+    .kw-form-section { padding: 1.5rem; margin-bottom: 1.25rem; }
+    .kw-form-section > h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: .25rem; display: flex; align-items: center; gap: .5rem; }
+    .kw-form-section > .kw-section-desc { color: var(--kw-muted); font-size: .9rem; margin-bottom: 1.1rem; }
+    .kw-swatch { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px var(--kw-border); padding: 0; cursor: pointer; }
+    .kw-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--kw-dark); }
+    .form-control-color { width: 3.2rem; height: 2.6rem; padding: .25rem; border-radius: 10px; }
+    .kw-color-preview { display: flex; align-items: center; gap: .75rem; background: #fff; border: 1px dashed var(--kw-border); border-radius: 12px; padding: .6rem .8rem; max-width: 420px; }
+    .kw-color-preview-bar { width: 8px; align-self: stretch; border-radius: 6px; }
+    .kw-color-preview-title { font-weight: 800; font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .kw-logo-preview { display: inline-flex; align-items: center; justify-content: center; background: #fff; border: 1px solid var(--kw-border); border-radius: 12px; padding: .5rem; min-width: 120px; min-height: 64px; }
+    .kw-logo-preview img { max-height: 56px; max-width: 200px; object-fit: contain; }
+    .kw-savebar { position: sticky; bottom: 0; z-index: 5; background: rgba(246,245,251,.94); backdrop-filter: blur(6px); padding: .85rem 0; display: flex; justify-content: flex-end; gap: .5rem; flex-wrap: wrap; border-top: 1px solid var(--kw-border); }
+    .form-switch .form-check-input { width: 2.6em; height: 1.35em; cursor: pointer; }
+    .form-switch .form-check-label { cursor: pointer; font-weight: 600; padding-left: .35rem; }
+    .text-warning-emphasis { color: #8a5a00 !important; }
+    .validation-summary-valid { display: none; }
+</style>

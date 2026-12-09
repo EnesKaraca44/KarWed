@@ -1,0 +1,39 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
+    var supportEmail = Configuration["App:SupportEmail"] ?? "destek@karwed.com";
+    var year = dugunsalonu.Services.AppTime.Now.Year;
+}
+<footer class="kw-site-footer">
+    <div class="container">
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <a class="kw-brand fs-3 text-white" href="/">KarWed</a>
+                <p class="mt-2 mb-0 kw-footer-text">
+                    Düğün, nişan, doğum günü ve kurumsal etkinlikleriniz için QR kodlu dijital anı albümü.
+                    Misafirler uygulama indirmeden fotoğraf ve mesaj paylaşır.
+                </p>
+            </div>
+            <div class="col-6 col-lg-3">
+                <h2 class="kw-footer-title">Ürün</h2>
+                <ul class="list-unstyled m-0">
+                    <li><a class="kw-footer-link" href="/#nasil-calisir">Nasıl çalışır?</a></li>
+                    <li><a class="kw-footer-link" href="/#fiyatlandirma">Fiyatlandırma</a></li>
+                    <li><a class="kw-footer-link" href="/#sss">Sık sorulan sorular</a></li>
+                    <li><a class="kw-footer-link" asp-controller="Account" asp-action="Register">Ücretsiz hesap oluştur</a></li>
+                </ul>
+            </div>
+            <div class="col-6 col-lg-4">
+                <h2 class="kw-footer-title">Kurumsal</h2>
+                <ul class="list-unstyled m-0">
+                    <li><a class="kw-footer-link" asp-controller="Home" asp-action="Privacy">Gizlilik Politikası ve KVKK</a></li>
+                    <li><a class="kw-footer-link" asp-controller="Home" asp-action="Terms">Kullanım Koşulları</a></li>
+                    <li><a class="kw-footer-link" asp-controller="Home" asp-action="DistanceSales">Mesafeli Satış Sözleşmesi</a></li>
+                    <li><a class="kw-footer-link" asp-controller="Home" asp-action="Contact">İletişim</a></li>
+                    <li><a class="kw-footer-link" href="mailto:@supportEmail"><i class="bi bi-envelope me-1" aria-hidden="true"></i>@supportEmail</a></li>
+                </ul>
+            </div>
+        </div>
+        <hr class="kw-footer-hr" />
+        <p class="small m-0 kw-footer-text">&copy; @year KarWed. Tüm hakları saklıdır.</p>
+    </div>
+</footer>

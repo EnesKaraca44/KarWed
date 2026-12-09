@@ -1,0 +1,99 @@
+@* Etkinlik formlarının ortak betikleri: renk seçici, karakter sayacı, logo önizleme, çift gönderim kilidi. *@
+@inject dugunsalonu.Services.IFileService FileService
+<partial name="_ValidationScriptsPartial" />
+<script>
+    (function () {
+        var maxBytes = @(FileService.MaxFileSizeBytes);
+
+        // ---- Tema rengi ----
+        var color = document.querySelector('[data-kw-color]');
+        var bar = document.querySelector('[data-kw-color-bar]');
+        var title = document.querySelector('[data-kw-color-title]');
+        var warning = document.querySelector('[data-kw-color-warning]');
+        var swatches = document.querySelectorAll('[data-kw-swatch]');
+        function luminance(hex) {
+            var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
+            if (!m) return 0;
+            return [m[1], m[2], m[3]].map(function (h) {
+                var c = parseInt(h, 16) / 255;
+                return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+            }).reduce(function (acc, c, i) { return acc + c * [0.2126, 0.7152, 0.0722][i]; }, 0);
+        }
+        function syncColor() {
+            if (!color) return;
+            var value = color.value;
+            if (bar) bar.style.background = value;
+            if (title) title.style.color = value;
+            var contrast = 1.05 / (luminance(value) + 0.05);
+            if (warning) warning.hidden = contrast >= 3;
+            swatches.forEach(function (s) { s.setAttribute('aria-pressed', s.getAttribute('data-kw-swatch').toLowerCase() === value.toLowerCase() ? 'true' : 'false'); });
+        }
+        if (color) {
+            color.addEventListener('input', syncColor);
+            swatches.forEach(function (s) {
+                s.addEventListener('click', function () { color.value = s.getAttribute('data-kw-swatch').toLowerCase(); syncColor(); });
+            });
+            syncColor();
+        }
+        var nameInput = document.querySelector('input[name="CoupleName"]');
+        if (nameInput && title) {
+            nameInput.addEventListener('input', function () { title.textContent = nameInput.value.trim() || 'Ayşe & Mehmet'; });
+        }
+
+        // ---- Karakter sayacı ----
+        document.querySelectorAll('[data-kw-counter]').forEach(function (field) {
+            var out = document.getElementById(field.getAttribute('data-kw-counter'));
+            var max = parseInt(field.getAttribute('maxlength'), 10) || 0;
+            function update() { if (out) out.textContent = field.value.length + ' / ' + max; }
+            field.addEventListener('input', update);
+            update();
+        });
+
+        // ---- Logo önizleme ve boyut kontrolü ----
+        var logo = document.querySelector('[data-kw-logo-input]');
+        var preview = document.querySelector('[data-kw-logo-preview]');
+        var removeBox = document.querySelector('input[name="RemoveLogo"][type="checkbox"]');
+        var objectUrl = null;
+        if (logo) {
+            logo.addEventListener('change', function () {
+                var file = logo.files && logo.files[0];
+                if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+                if (!file) return;
+                if (file.size > maxBytes) {
+                    kwToast('Logo dosyası en fazla ' + Math.round(maxBytes / 1048576) + ' MB olabilir.', 'error');
+                    logo.value = '';
+                    return;
+                }
+                if (!/^image\/(png|jpe?g|webp|gif)$/i.test(file.type)) {
+                    kwToast('Lütfen PNG, JPG veya WEBP formatında bir görsel seçin.', 'error');
+                    logo.value = '';
+                    return;
+                }
+                if (removeBox) removeBox.checked = false;
+                if (preview) {
+                    objectUrl = URL.createObjectURL(file);
+                    preview.textContent = '';
+                    var img = document.createElement('img');
+                    img.src = objectUrl;
+                    img.alt = 'Yeni logo önizlemesi';
+                    preview.appendChild(img);
+                    preview.hidden = false;
+                }
+            });
+        }
+
+        // ---- Gönderim: çift gönderimi engelle ----
+        document.querySelectorAll('form[data-kw-form]').forEach(function (form) {
+            form.addEventListener('submit', function (e) {
+                if (window.jQuery && jQuery.fn.valid && !jQuery(form).valid()) return;
+                if (form.dataset.submitting) { e.preventDefault(); return; }
+                form.dataset.submitting = '1';
+                var btn = form.querySelector('[type="submit"][data-kw-submit]');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> ' + (btn.getAttribute('data-kw-submit') || 'Kaydediliyor…');
+                }
+            });
+        });
+    })();
+</script>

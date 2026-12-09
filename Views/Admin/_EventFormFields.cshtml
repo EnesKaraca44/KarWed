@@ -1,0 +1,77 @@
+@model EventFormViewModelBase
+@*
+    Etkinlik oluşturma/düzenleme formlarının ortak alanları.
+    ViewData["DateLocked"] (bool) ve ViewData["DateLockReason"] (string) ile tarih kilitlenebilir.
+*@
+@{
+    var dateLocked = ViewData["DateLocked"] as bool? ?? false;
+    var dateLockReason = ViewData["DateLockReason"] as string;
+    var eventTypes = ViewBag.EventTypes as List<SelectListItem> ?? new List<SelectListItem>();
+    var swatches = new (string Hex, string Name)[]
+    {
+        ("#764BA2", "Mor"), ("#D4AF37", "Altın"), ("#B76E79", "Gül kurusu"), ("#C2185B", "Fuşya"),
+        ("#1F3A5F", "Lacivert"), ("#2E7D5B", "Zümrüt"), ("#8E2C2C", "Bordo"), ("#1F1D2B", "Gece")
+    };
+}
+
+<div class="row g-3">
+    <div class="col-12">
+        <label asp-for="CoupleName" class="form-label"></label>
+        <input asp-for="CoupleName" class="form-control form-control-lg" placeholder="Örn: Ayşe & Mehmet" maxlength="100" autocomplete="off" />
+        <div class="form-text">Misafir sayfasında, slayt gösterisinde ve QR kartında görünür.</div>
+        <span asp-validation-for="CoupleName" class="text-danger small"></span>
+    </div>
+
+    <div class="col-sm-6">
+        <label asp-for="EventType" class="form-label"></label>
+        <select asp-for="EventType" asp-items="eventTypes" class="form-select"></select>
+        <span asp-validation-for="EventType" class="text-danger small"></span>
+    </div>
+
+    <div class="col-sm-6">
+        <label asp-for="EventDate" class="form-label"></label>
+        <input asp-for="EventDate" type="date" class="form-control" readonly="@dateLocked" aria-describedby="eventDateHelp" />
+        @if (dateLocked)
+        {
+            <div class="form-text text-warning-emphasis" id="eventDateHelp"><i class="bi bi-lock-fill me-1" aria-hidden="true"></i>@dateLockReason</div>
+        }
+        else
+        {
+            <div class="form-text" id="eventDateHelp">Yükleme ve saklama süreleri bu tarihten itibaren hesaplanır.</div>
+        }
+        <span asp-validation-for="EventDate" class="text-danger small"></span>
+    </div>
+
+    <div class="col-12">
+        <label asp-for="ThemeColor" class="form-label"></label>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <input asp-for="ThemeColor" type="color" class="form-control form-control-color" data-kw-color title="Özel renk seç" />
+            <div class="d-flex flex-wrap gap-2" role="group" aria-label="Hazır renkler">
+                @foreach (var s in swatches)
+                {
+                    <button type="button" class="kw-swatch" data-kw-swatch="@s.Hex" style="background:@s.Hex" aria-label="@s.Name (@s.Hex)" title="@s.Name"></button>
+                }
+            </div>
+        </div>
+        <div class="kw-color-preview mt-2" aria-hidden="true">
+            <span class="kw-color-preview-bar" data-kw-color-bar></span>
+            <span class="kw-color-preview-title" data-kw-color-title>@(string.IsNullOrWhiteSpace(Model.CoupleName) ? "Ayşe & Mehmet" : Model.CoupleName)</span>
+        </div>
+        <div class="form-text text-warning-emphasis" data-kw-color-warning hidden>
+            <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+            Bu renk beyaz zeminde zor okunur. QR kartında ve başlıklarda otomatik olarak daha koyu bir tonu kullanılacak; istersen daha koyu bir renk seç.
+        </div>
+        <span asp-validation-for="ThemeColor" class="text-danger small"></span>
+    </div>
+
+    <div class="col-12">
+        <label asp-for="WelcomeMessage" class="form-label"></label>
+        <textarea asp-for="WelcomeMessage" class="form-control" rows="3" maxlength="500" data-kw-counter="welcomeCounter"
+                  placeholder="Örn: Bu özel günümüzde yanımızda olduğunuz için teşekkürler! Çektiğiniz fotoğrafları bizimle paylaşın."></textarea>
+        <div class="d-flex justify-content-between">
+            <span class="form-text">Misafir sayfasının üstünde gösterilir (isteğe bağlı).</span>
+            <span class="form-text" id="welcomeCounter" aria-live="polite"></span>
+        </div>
+        <span asp-validation-for="WelcomeMessage" class="text-danger small"></span>
+    </div>
+</div>

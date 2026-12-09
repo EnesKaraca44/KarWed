@@ -1,6 +1,185 @@
-﻿@{
-    ViewData["Title"] = "Privacy Policy";
+﻿@using dugunsalonu.ViewModels
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
+    Layout = "~/Views/Shared/_LegalLayout.cshtml";
+    ViewData["Title"] = "Gizlilik Politikası ve KVKK Aydınlatma Metni";
+    ViewData["Description"] = "KarWed'in hangi kişisel verileri hangi amaçla işlediği, ne kadar sakladığı ve 6698 sayılı KVKK kapsamındaki haklarınız.";
+    ViewData["Lead"] = "Kişisel verilerinizi nasıl işlediğimizi ve 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamındaki haklarınızı açıklar.";
+    ViewData["Updated"] = "10 Aralık 2026";
+    var supportEmail = Configuration["App:SupportEmail"] ?? "destek@karwed.com";
+    var kvkkMail = $"mailto:{supportEmail}?subject={Uri.EscapeDataString("KVKK Başvurusu")}";
 }
-<h1>@ViewData["Title"]</h1>
+<!-- Bu metinler örnek niteliğindedir; yayına almadan önce hukuki danışmanlık alın. Şirket unvanı, MERSİS numarası, açık adres, KEP adresi ve VERBİS kaydı bilgilerini ekleyin. -->
 
-<p>Use this page to detail your site's privacy policy.</p>
+<nav class="kw-legal-toc mb-4" aria-label="İçindekiler">
+    <p class="fw-bold mb-2">İçindekiler</p>
+    <ol class="mb-0 small">
+        <li><a href="#veri-sorumlusu">Veri sorumlusu</a></li>
+        <li><a href="#islenen-veriler">İşlediğimiz kişisel veriler</a></li>
+        <li><a href="#fotograflar">Fotoğraflar ve konum bilgisi</a></li>
+        <li><a href="#amaclar">İşleme amaçları ve hukuki sebepler</a></li>
+        <li><a href="#aktarim">Verilerin aktarılması</a></li>
+        <li><a href="#saklama">Saklama süreleri</a></li>
+        <li><a href="#cerezler">Çerezler ve yerel depolama</a></li>
+        <li><a href="#haklar">KVKK madde 11 kapsamındaki haklarınız</a></li>
+        <li><a href="#basvuru">Başvuru ve iletişim</a></li>
+    </ol>
+</nav>
+
+<h2 id="veri-sorumlusu">1. Veri sorumlusu</h2>
+<p>
+    KarWed (“KarWed”, “biz”), etkinlik sahiplerinin (hesap sahipleri) ve misafirlerin kişisel verilerini bu metinde açıklanan
+    amaçlarla ve KVKK'ya uygun olarak işler. Hesap sahibi kullanıcılar için veri sorumlusu KarWed'dir. Misafirlerin bir etkinlik
+    albümüne yüklediği içerikler bakımından, albümde neyin yayınlanacağına etkinlik sahibi karar verir; KarWed bu içerikleri
+    hizmeti sunmak amacıyla barındırır.
+</p>
+<p>İletişim: <a href="mailto:@supportEmail">@supportEmail</a></p>
+
+<h2 id="islenen-veriler">2. İşlediğimiz kişisel veriler</h2>
+<div class="table-responsive">
+    <table>
+        <thead>
+            <tr><th scope="col">Kimden</th><th scope="col">Veri</th></tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Hesap sahibi (etkinlik sahibi)</td>
+                <td>
+                    E-posta adresi; şifre (yalnızca geri döndürülemez şekilde özetlenmiş/hash'lenmiş hâli);
+                    Google ile giriş yapılırsa Google hesabınıza ait e-posta ve hesap kimliği;
+                    etkinlik bilgileri (çift/etkinlik adı, tarih, tema rengi, varsa salon adı, logo ve karşılama mesajı).
+                </td>
+            </tr>
+            <tr>
+                <td>Ödeme yapan hesap sahibi</td>
+                <td>
+                    Satın alınan plan, tutar, işlem tarihi, işlem durumu ve kartın yalnızca son 4 hanesi.
+                    Kart numarasının tamamı, son kullanma tarihi ve CVC kodu <strong>saklanmaz ve kayıt altına alınmaz</strong>.
+                </td>
+            </tr>
+            <tr>
+                <td>Misafir</td>
+                <td>
+                    Misafirin kendi yazdığı ad, mesaj ve yüklediği fotoğraflar; yükleme zamanı; yükleme durumuna ilişkin
+                    bildirim gönderebilmek için tarayıcıda üretilen rastgele bir oturum kimliği. Misafirlerden e-posta veya
+                    telefon numarası istenmez.
+                </td>
+            </tr>
+            <tr>
+                <td>Tüm ziyaretçiler</td>
+                <td>
+                    IP adresi, istek zamanı ve tarayıcı bilgisi gibi teknik kayıtlar (güvenlik, kötüye kullanımın ve aşırı
+                    isteklerin engellenmesi, hata ayıklama).
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<h2 id="fotograflar">3. Fotoğraflar ve konum bilgisi</h2>
+<p>
+    Telefonla çekilen fotoğraflar çoğu zaman konum (GPS), cihaz modeli ve çekim ayrıntıları gibi gizli meta veriler (EXIF) içerir.
+    KarWed, yüklenen her fotoğraftaki <strong>EXIF ve GPS bilgilerini otomatik olarak siler</strong>, fotoğrafı doğru yöne çevirir
+    ve en fazla 2048 piksel olacak şekilde yeniden boyutlandırır. Albümde yalnızca bu temizlenmiş kopya saklanır.
+</p>
+<p>
+    Fotoğrafların içeriği (fotoğrafta görünen kişiler) kişisel veri niteliğindedir. Misafirler yalnızca paylaşma hakkına sahip
+    oldukları fotoğrafları yüklemelidir. Etkinlik sahibi, varsayılan olarak her yüklemeyi yayınlanmadan önce onaylar.
+</p>
+
+<h2 id="amaclar">4. İşleme amaçları ve hukuki sebepler</h2>
+<ul>
+    <li><strong>Hizmetin sunulması:</strong> hesap oluşturma, giriş, etkinlik ve albüm oluşturma, misafir yüklemelerinin albüme ve slayt gösterisine aktarılması, QR kod üretimi (KVKK m.5/2-c: sözleşmenin kurulması ve ifası).</li>
+    <li><strong>Ödeme ve muhasebe:</strong> satın alınan planın etkinliğe tanımlanması, fatura ve muhasebe kayıtları (m.5/2-c ve m.5/2-ç: hukuki yükümlülük).</li>
+    <li><strong>Güvenlik:</strong> yetkisiz erişimin, spam ve kötüye kullanımın önlenmesi, hız sınırlaması, hata kayıtları (m.5/2-f: meşru menfaat).</li>
+    <li><strong>İletişim:</strong> şifre sıfırlama ve hesapla ilgili zorunlu bildirimler, destek taleplerinin yanıtlanması (m.5/2-c).</li>
+    <li><strong>Hukuki taleplere yanıt:</strong> yetkili kurum ve mahkemelerin talepleri (m.5/2-ç ve m.5/2-e).</li>
+</ul>
+<p>Kişisel verileriniz reklam veya pazarlama amacıyla üçüncü kişilere satılmaz ya da kiralanmaz.</p>
+
+<h2 id="aktarim">5. Verilerin aktarılması</h2>
+<p>Kişisel verileriniz yalnızca hizmeti sunmak için gerekli olduğu ölçüde ve KVKK m.8 ve m.9'a uygun olarak şu alıcılarla paylaşılabilir:</p>
+<ul>
+    <li><strong>Barındırma ve altyapı:</strong> uygulama ve veritabanı Microsoft Azure bulut altyapısında barındırılır; veriler yurt dışındaki veri merkezlerinde saklanabilir.</li>
+    <li><strong>E-posta gönderimi:</strong> şifre sıfırlama gibi hesap e-postaları bir e-posta gönderim sağlayıcısı üzerinden iletilir.</li>
+    <li><strong>Google:</strong> yalnızca “Google ile giriş” seçeneğini kullanırsanız kimlik doğrulama için.</li>
+    <li><strong>Ödeme kuruluşu:</strong> online ödeme aktif olduğunda kart bilgileri doğrudan lisanslı ödeme kuruluşuna iletilir; KarWed kart bilgisini saklamaz.</li>
+    <li><strong>İçerik dağıtım ağları:</strong> sayfalardaki yazı tipleri ve simgeler Google Fonts ve jsDelivr üzerinden yüklenir; bu sırada tarayıcınızın IP adresi bu sağlayıcılara iletilir.</li>
+    <li><strong>Yetkili kurumlar:</strong> mevzuatın zorunlu kıldığı hâllerde ve yalnızca talep edilen kapsamda.</li>
+</ul>
+<p>
+    Etkinlik albümleri, albüm linkine veya QR koda sahip herkes tarafından görüntülenebilir. Linkler tahmin edilemeyecek şekilde
+    üretilir ve arama motorlarının albümleri dizine eklememesi istenir. Albüm linkini kimlerle paylaşacağınıza siz karar verirsiniz.
+</p>
+
+<h2 id="saklama">6. Saklama süreleri</h2>
+<div class="table-responsive">
+    <table>
+        <thead>
+            <tr><th scope="col">Veri</th><th scope="col">Süre</th></tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Albüm içerikleri (fotoğraf, mesaj, misafir adı) — @PlanConfig.DisplayName("Free") plan</td>
+                <td>Etkinlik tarihinden itibaren @PlanConfig.GetStorageDays("Free") gün albümde görüntülenir.</td>
+            </tr>
+            <tr>
+                <td>Albüm içerikleri — @PlanConfig.DisplayName("Pro") ve @PlanConfig.DisplayName("SalonBusiness") planları</td>
+                <td>Etkinlik tarihinden itibaren @PlanConfig.GetStorageDays("Pro") gün albümde görüntülenir.</td>
+            </tr>
+            <tr>
+                <td>Hesap ve etkinlik bilgileri</td>
+                <td>Hesabınız açık kaldığı sürece. Hesabınızın veya etkinliğinizin silinmesini istediğinizde ilgili içerikler kalıcı olarak silinir.</td>
+            </tr>
+            <tr>
+                <td>Ödeme kayıtları</td>
+                <td>Vergi ve ticaret mevzuatının öngördüğü süre boyunca (genel olarak 10 yıl).</td>
+            </tr>
+            <tr>
+                <td>Güvenlik ve erişim kayıtları</td>
+                <td>İlgili mevzuatın öngördüğü süre boyunca; sonrasında silinir veya anonim hâle getirilir.</td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+<p class="small">
+    Saklama süresi dolan albüm içerikleri misafirlere ve slayt gösterisinde gösterilmez. Süre dolmadan panelinizden tüm fotoğrafları
+    indirmenizi öneririz. İçeriklerin süreden önce silinmesini istediğinizde etkinlik sahibi olarak bize yazabilirsiniz.
+</p>
+
+<h2 id="cerezler">7. Çerezler ve yerel depolama</h2>
+<p>KarWed yalnızca hizmetin çalışması için zorunlu çerezleri kullanır; reklam veya izleme (analitik) çerezi kullanılmaz.</p>
+<ul>
+    <li><strong>Oturum çerezi:</strong> giriş yaptığınızı hatırlamak için (en fazla 14 gün).</li>
+    <li><strong>Güvenlik (CSRF) çerezi:</strong> formların sizin tarafınızdan gönderildiğini doğrulamak için.</li>
+    <li><strong>Geçici bildirim çerezi:</strong> bir işlemden sonra gösterilen başarı/hata mesajı için.</li>
+    <li><strong>Yerel depolama:</strong> misafirin tarayıcısında, yüklemesinin onaylandığı/reddedildiği bildirimini alabilmesi için rastgele bir oturum kimliği.</li>
+</ul>
+
+<h2 id="haklar">8. KVKK madde 11 kapsamındaki haklarınız</h2>
+<p>Kişisel verisi işlenen herkes, KVKK'nın 11. maddesi uyarınca KarWed'e başvurarak:</p>
+<ol type="a">
+    <li>Kişisel verilerinin işlenip işlenmediğini öğrenme,</li>
+    <li>İşlenmişse buna ilişkin bilgi talep etme,</li>
+    <li>İşlenme amacını ve bunların amacına uygun kullanılıp kullanılmadığını öğrenme,</li>
+    <li>Yurt içinde veya yurt dışında aktarıldığı üçüncü kişileri bilme,</li>
+    <li>Eksik veya yanlış işlenmişse düzeltilmesini isteme,</li>
+    <li>KVKK m.7'deki şartlar çerçevesinde silinmesini veya yok edilmesini isteme,</li>
+    <li>(e) ve (f) bentleri uyarınca yapılan işlemlerin, verilerin aktarıldığı üçüncü kişilere bildirilmesini isteme,</li>
+    <li>İşlenen verilerin münhasıran otomatik sistemler vasıtasıyla analiz edilmesi suretiyle aleyhine bir sonucun ortaya çıkmasına itiraz etme,</li>
+    <li>Kanuna aykırı olarak işlenmesi sebebiyle zarara uğraması hâlinde zararın giderilmesini talep etme</li>
+</ol>
+<p>haklarına sahiptir.</p>
+
+<h2 id="basvuru">9. Başvuru ve iletişim</h2>
+<p>
+    Haklarınıza ilişkin taleplerinizi, kimliğinizi doğrulayabilmemiz için hesabınıza kayıtlı e-posta adresinden (misafirseniz ilgili
+    albümün linkini ve fotoğrafı belirterek) <a href="@kvkkMail">@supportEmail</a> adresine iletebilirsiniz. Başvurunuz en geç
+    30 gün içinde ücretsiz olarak sonuçlandırılır. Başvurunuzun reddedilmesi, verilen yanıtın yetersiz bulunması veya süresinde
+    yanıt verilmemesi hâlinde Kişisel Verileri Koruma Kurulu'na şikâyette bulunabilirsiniz.
+</p>
+<p>
+    <strong>Misafirler için:</strong> Bir albümdeki fotoğrafınızın veya mesajınızın kaldırılmasını istiyorsanız önce etkinlik sahibine
+    ulaşabilirsiniz. Ulaşamazsanız albüm linkini ve ilgili içeriği belirterek bize yazın; talebinizi en kısa sürede değerlendiririz.
+</p>
+<p class="small mb-0" style="color: var(--kw-muted);">Bu metin, mevzuat veya hizmetteki değişikliklere göre güncellenebilir. Güncel sürüm her zaman bu sayfada yayınlanır.</p>

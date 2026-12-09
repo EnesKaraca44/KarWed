@@ -1,0 +1,81 @@
+@*
+    Odaklı akış düzeni: onboarding ve ödeme sayfaları.
+    Üstte sade marka çubuğu, ortada içerik; mobilde içerik asla kırpılmaz (100vh yerine min-height + margin:auto).
+    Bölümler: Styles, TopBarEnd (sağ üst köşe), Scripts. Varsayılan olarak arama motorlarına kapalıdır.
+*@
+@{
+    if (ViewData["NoIndex"] == null) ViewData["NoIndex"] = true;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <partial name="_SeoMeta" />
+    <partial name="_BrandHead" />
+    <style>
+        body.kw-focus {
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            background: radial-gradient(circle at 0% 0%, rgba(102, 126, 234, .14), transparent 40%),
+                        radial-gradient(circle at 100% 100%, rgba(118, 75, 162, .14), transparent 45%),
+                        var(--kw-bg);
+        }
+        .kw-focus-top { padding: 1rem 0; }
+        .kw-focus-main { flex: 1 0 auto; display: flex; padding: 1rem 1rem 3rem; }
+        .kw-focus-inner { margin: auto; width: 100%; }
+        .kw-focus-card {
+            background: var(--kw-surface);
+            border: 1px solid var(--kw-border);
+            border-radius: var(--kw-radius-lg);
+            box-shadow: var(--kw-shadow);
+            padding: 2.25rem 1.5rem;
+        }
+        @@media (min-width: 576px) { .kw-focus-card { padding: 2.75rem 2.5rem; } }
+        .kw-focus-card h1 { font-weight: 800; letter-spacing: -.02em; color: var(--kw-dark); font-size: clamp(1.5rem, 4vw, 2rem); }
+        .kw-focus-muted { color: var(--kw-muted); }
+        .kw-focus-foot { text-align: center; font-size: .8rem; color: var(--kw-muted); padding: 0 1rem 1.5rem; }
+        .kw-focus-foot a { color: var(--kw-muted); }
+        .kw-steps { display: flex; justify-content: center; align-items: center; gap: .5rem; margin-bottom: 1.5rem; list-style: none; padding: 0; }
+        .kw-steps li { width: 34px; height: 6px; border-radius: 999px; background: var(--kw-border); }
+        .kw-steps li.is-done, .kw-steps li.is-active { background: var(--kw-primary); }
+        .kw-steps li.is-active { width: 48px; }
+        .kw-icon-badge {
+            width: 72px; height: 72px; border-radius: 22px; margin: 0 auto 1.25rem;
+            display: flex; align-items: center; justify-content: center;
+            background: var(--kw-gradient); color: #fff; font-size: 2rem;
+            box-shadow: 0 10px 24px rgba(var(--kw-primary-rgb), .3);
+        }
+        .kw-btn-block { width: 100%; }
+        .kw-link-muted { color: var(--kw-muted); text-decoration: none; font-weight: 600; }
+        .kw-link-muted:hover, .kw-link-muted:focus-visible { color: var(--kw-primary); text-decoration: underline; }
+    </style>
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="kw-focus">
+    <header class="kw-focus-top">
+        <div class="container d-flex align-items-center justify-content-between gap-3">
+            <a class="kw-brand kw-brand-gradient fs-4" href="/" aria-label="KarWed ana sayfa">KarWed</a>
+            @await RenderSectionAsync("TopBarEnd", required: false)
+        </div>
+    </header>
+
+    <main class="kw-focus-main" id="main-content">
+        <div class="kw-focus-inner">
+            @RenderBody()
+        </div>
+    </main>
+
+    <footer class="kw-focus-foot">
+        <a asp-controller="Home" asp-action="Privacy">Gizlilik ve KVKK</a> ·
+        <a asp-controller="Home" asp-action="Terms">Kullanım Koşulları</a> ·
+        <a asp-controller="Home" asp-action="Contact">İletişim</a>
+    </footer>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

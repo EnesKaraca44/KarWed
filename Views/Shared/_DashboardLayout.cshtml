@@ -1,248 +1,475 @@
+@using System.Globalization
+@using System.Security.Claims
+@using dugunsalonu.ViewModels
+@using dugunsalonu.Services
+@using Microsoft.EntityFrameworkCore
+@inject dugunsalonu.Data.ApplicationDbContext Db
+@{
+    var tr = CultureInfo.GetCultureInfo("tr-TR");
+    var dash = ViewData[AdminLayoutData.ViewDataKey] as AdminLayoutData;
+    var routeController = ViewContext.RouteData.Values["controller"]?.ToString();
+
+    // Bu layout etkinlik verisi olmadan da çalışır (ör. Hesap Ayarları). O durumda seçici için etkinlik listesi yüklenir.
+    if (dash == null)
+    {
+        dash = new AdminLayoutData
+        {
+            ActiveSection = routeController == "Account" ? "Account" : string.Empty
+        };
+        var uid = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (uid != null)
+        {
+            try
+            {
+                dash.Events = await Db.WeddingEvents.AsNoTracking()
+                    .Where(e => e.UserId == uid)
+                    .OrderByDescending(e => e.EventDate)
+                    .Select(e => new AdminEventSummary { Id = e.Id, CoupleName = e.CoupleName, EventDate = e.EventDate, PlanType = e.PlanType, EventType = e.EventType })
+                    .ToListAsync();
+            }
+            catch (Exception)
+            {
+                // Menü verisi yüklenemese de sayfa açılmalı.
+            }
+        }
+    }
+
+    var activeSection = dash.ActiveSection;
+    var currentId = dash.CurrentEventId;
+    string Active(string name) => activeSection == name ? "active" : string.Empty;
+    string? Current(string name) => activeSection == name ? "page" : null;
+    var switchAction = activeSection switch
+    {
+        "Moderation" => "Moderation",
+        "Album" => "Album",
+        "Settings" => "EditEvent",
+        _ => "Index"
+    };
+    var pageTitle = ViewData["Title"] as string;
+    var successMessage = TempData["SuccessMessage"] as string;
+    var errorMessage = TempData["ErrorMessage"] as string;
+    var infoMessage = TempData["InfoMessage"] as string;
+    var showUpgrade = dash.HasCurrentEvent && !dash.IsPaid;
+}
 <!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - KarWedding</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#764ba2" />
+    <title>@(string.IsNullOrWhiteSpace(pageTitle) ? "KarWed Panel" : pageTitle + " · KarWed")</title>
+    <link rel="icon" href="~/img/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate icon" href="~/favicon.ico" />
+    <link rel="apple-touch-icon" href="~/img/apple-touch-icon.png" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/brand.css" asp-append-version="true" />
     <style>
-        body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            margin: 0;
-            overflow-x: hidden;
-            background-color: #f3f6fd; /* Light blueish grey background */
-        }
+        :root { --kw-sidebar-w: 272px; }
+        body.kw-dash { background: var(--kw-bg); margin: 0; min-height: 100vh; }
 
-        /* Sidebar Styles */
-        .sidebar {
-            width: 280px;
-            height: 100vh;
-            background: linear-gradient(180deg, #667eea 0%, #764ba2 40%, #f78da7 70%, #fdbd65 100%);
-            color: white;
-            position: fixed;
-            left: 0;
-            top: 0;
-            padding: 2rem 1.5rem;
-            display: flex;
-            flex-direction: column;
-            z-index: 1000;
-        }
+        /* Bootstrap 5.1 renkleri marka paletine */
+        .kw-dash .btn-primary { background-color: var(--kw-primary); border-color: var(--kw-primary); }
+        .kw-dash .btn-primary:hover, .kw-dash .btn-primary:focus { background-color: var(--kw-primary-dark); border-color: var(--kw-primary-dark); }
+        .kw-dash .btn-outline-primary { color: var(--kw-primary); border-color: var(--kw-primary); }
+        .kw-dash .btn-outline-primary:hover { background-color: var(--kw-primary); border-color: var(--kw-primary); color: #fff; }
+        .kw-content :where(a:not(.btn):not(.kw-btn):not(.dropdown-item)) { color: var(--kw-primary); }
+        .min-w-0 { min-width: 0; }
+        .text-warning-emphasis { color: #8a5a00 !important; }
+        .kw-dash a.kw-btn-primary, .kw-dash a.kw-btn-danger { color: #fff; }
+        .kw-dash .form-label { font-weight: 600; font-size: .92rem; }
+        .kw-dash .form-control, .kw-dash .form-select { border-radius: var(--kw-radius-sm); }
 
-        .brand-logo {
-            font-size: 1.8rem;
-            font-weight: 800;
-            margin-bottom: 3rem;
-            display: flex;
-            align-items: center;
-            gap: 10px;
+        /* Kenar menü */
+        .kw-sidebar {
+            position: fixed; inset: 0 auto 0 0; width: var(--kw-sidebar-w); z-index: 1040;
+            background: linear-gradient(180deg, #5b4bc4 0%, #6a46a8 55%, #5d3a86 100%);
+            color: #fff; display: flex; flex-direction: column; padding: 1.25rem 1rem 1rem;
+            overflow-y: auto; overscroll-behavior: contain;
         }
+        .kw-sidebar .kw-brand { color: #fff; font-size: 1.6rem; padding: 0 .5rem; }
+        .kw-sidebar-close { display: none; }
+        .kw-sidebar .kw-nav-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; opacity: .75; padding: 1rem .75rem .35rem; font-weight: 700; }
+        .kw-sidebar .kw-nav-link {
+            display: flex; align-items: center; gap: .75rem; color: rgba(255,255,255,.92); text-decoration: none;
+            padding: .62rem .85rem; border-radius: 12px; font-weight: 500; margin-bottom: 2px; transition: background-color .15s ease;
+            border: 0; background: transparent; width: 100%; text-align: left; font-size: 1rem;
+        }
+        .kw-sidebar .kw-nav-link .bi { font-size: 1.1rem; width: 1.25rem; text-align: center; }
+        .kw-sidebar .kw-nav-link:hover, .kw-sidebar .kw-nav-link:focus-visible { background: rgba(255,255,255,.14); color: #fff; }
+        .kw-sidebar .kw-nav-link.active { background: #fff; color: var(--kw-primary); font-weight: 700; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+        .kw-sidebar .kw-nav-badge { margin-left: auto; background: #ffc857; color: #3b2a00; border-radius: 999px; font-size: .75rem; font-weight: 800; padding: .1rem .5rem; min-width: 1.6rem; text-align: center; }
+        .kw-sidebar .kw-nav-badge[hidden] { display: none; }
+        .kw-sidebar .kw-nav-link .kw-ext { margin-left: auto; font-size: .8rem; opacity: .75; }
 
-        .nav-link {
-            color: rgba(255, 255, 255, 0.9);
-            padding: 12px 20px;
-            border-radius: 12px;
-            margin-bottom: 0.5rem;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            font-weight: 500;
-            transition: all 0.2s;
+        .kw-switcher { margin: 1rem 0 .25rem; }
+        .kw-switcher-btn {
+            width: 100%; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.22); color: #fff;
+            border-radius: 14px; padding: .7rem .85rem; display: flex; align-items: center; gap: .6rem; text-align: left;
         }
+        .kw-switcher-btn:hover, .kw-switcher-btn:focus-visible { background: rgba(255,255,255,.22); }
+        .kw-switcher-btn .kw-switcher-name { font-weight: 700; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .kw-switcher-btn .kw-switcher-meta { font-size: .78rem; opacity: .85; }
+        .kw-switcher .dropdown-menu { width: 100%; border-radius: 14px; box-shadow: var(--kw-shadow-lg); border: 0; padding: .4rem; max-height: 60vh; overflow-y: auto; }
+        .kw-switcher .dropdown-item { border-radius: 10px; padding: .5rem .65rem; white-space: normal; }
+        .kw-switcher .dropdown-item.active, .kw-switcher .dropdown-item:active { background: rgba(var(--kw-primary-rgb), .1); color: var(--kw-primary); }
+        .kw-sidebar-footer { margin-top: auto; padding-top: 1rem; }
+        .kw-plan-pill { display: inline-flex; align-items: center; gap: .35rem; background: rgba(255,255,255,.16); border-radius: 999px; padding: .2rem .7rem; font-size: .78rem; font-weight: 700; }
+        .kw-user { font-size: .85rem; opacity: .9; padding: .5rem .85rem 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-        .nav-link:hover {
-            background: rgba(255, 255, 255, 0.1);
-            color: white;
+        /* Ana alan */
+        .kw-main { margin-left: var(--kw-sidebar-w); min-height: 100vh; display: flex; flex-direction: column; }
+        .kw-topbar {
+            position: sticky; top: 0; z-index: 1020; background: rgba(246,245,251,.92); backdrop-filter: blur(8px);
+            display: flex; align-items: center; gap: .75rem; padding: .85rem 2rem; border-bottom: 1px solid var(--kw-border);
         }
+        .kw-topbar h1 { font-size: 1.05rem; font-weight: 700; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .kw-hamburger { display: none; border: 0; background: #fff; border-radius: 12px; width: 42px; height: 42px; box-shadow: var(--kw-shadow-sm); font-size: 1.35rem; color: var(--kw-primary); }
+        .kw-live { margin-left: auto; display: inline-flex; align-items: center; gap: .4rem; font-size: .8rem; font-weight: 600; color: var(--kw-muted); background: #fff; border: 1px solid var(--kw-border); border-radius: 999px; padding: .25rem .7rem; white-space: nowrap; }
+        .kw-live-dot { width: 8px; height: 8px; border-radius: 50%; background: #adb5bd; }
+        .kw-live[data-state="connected"] .kw-live-dot { background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.2); }
+        .kw-live[data-state="reconnecting"] .kw-live-dot { background: #f59e0b; }
+        .kw-upgrade {
+            margin: 1.25rem 2rem 0; border-radius: var(--kw-radius); background: var(--kw-gradient); color: #fff;
+            padding: .9rem 1.1rem; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; box-shadow: var(--kw-shadow);
+        }
+        .kw-upgrade .bi-stars { font-size: 1.4rem; }
+        .kw-upgrade p { margin: 0; flex: 1 1 280px; font-size: .93rem; }
+        .kw-upgrade .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
+        .kw-content { flex: 1; padding: 1.75rem 2rem 2rem; width: 100%; max-width: 1400px; }
+        .kw-footer { padding: 1.25rem 2rem; color: var(--kw-muted); font-size: .85rem; display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; justify-content: space-between; border-top: 1px solid var(--kw-border); }
+        .kw-footer a { color: var(--kw-muted); text-decoration: none; }
+        .kw-footer a:hover { color: var(--kw-primary); text-decoration: underline; }
+        .kw-backdrop { display: none; }
 
-        .nav-link.active {
-            background: rgba(255, 255, 255, 0.9);
-            color: #764ba2;
-            font-weight: 600;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-        }
+        /* Ortak panel bileşenleri */
+        .kw-page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+        .kw-page-head h2 { font-weight: 800; letter-spacing: -.02em; margin: 0; font-size: clamp(1.35rem, 2.5vw, 1.8rem); }
+        .kw-page-head .kw-sub { color: var(--kw-muted); margin: .25rem 0 0; }
+        .kw-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+        .kw-section-title { font-size: 1.05rem; font-weight: 700; margin: 0 0 1rem; display: flex; align-items: center; gap: .5rem; }
+        .kw-card-pad { padding: 1.35rem; }
 
-        .sidebar-footer {
-            margin-top: auto;
-        }
-
-        .event-switcher {
-            background: rgba(255,255,255,0.2);
-            backdrop-filter: blur(5px);
-            padding: 12px 15px;
-            border-radius: 12px;
-            margin-top: 1rem;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        .logout-link {
-            color: white;
-            opacity: 0.8;
-            text-decoration: none;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-top: 1rem;
-            font-size: 0.9rem;
-            padding-left: 5px;
-        }
-        .logout-link:hover { opacity: 1; color: white; }
-
-        /* Main Content Styles */
-        .main-content {
-            margin-left: 280px;
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .top-banner {
-            background: linear-gradient(90deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%);
-            background: linear-gradient(90deg, #E0C3FC 0%, #8EC5FC 100%); /* Soft blue/purple */
-            background: linear-gradient(90deg, #FFA99F 0%, #FF719A 100%); /* Peach/Pink like screenshot */
-            background: #EBA083; /* Fallback */
-            background: linear-gradient(90deg, #EBA083 0%, #E98E85 100%);
-            color: white;
-            padding: 12px 2rem;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: 0.95rem;
-        }
-        
-        .upgrade-btn {
-            background: rgba(255,255,255,0.2);
-            border: 1px solid white;
-            color: white;
-            padding: 4px 12px;
-            border-radius: 6px;
-            font-size: 0.8rem;
-            text-decoration: none;
-            transition: all 0.2s;
-        }
-        .upgrade-btn:hover { background: white; color: #E98E85; }
-
-        .dashboard-container {
-            padding: 2rem 3rem;
-            flex-grow: 1;
-        }
-
-        /* Footer */
-        .dashboard-footer {
-            padding: 1.5rem 3rem;
-            color: #8898aa;
-            font-size: 0.9rem;
-            display: flex;
-            justify-content: flex-end;
-            align-items: center;
-            gap: 1rem;
+        @@media (max-width: 991.98px) {
+            .kw-sidebar { transform: translateX(-100%); transition: transform .25s ease; box-shadow: none; visibility: hidden; }
+            body.kw-sidebar-open .kw-sidebar { transform: none; visibility: visible; box-shadow: var(--kw-shadow-lg); }
+            body.kw-sidebar-open { overflow: hidden; }
+            .kw-sidebar-close { display: inline-flex; margin-left: auto; background: rgba(255,255,255,.15); border: 0; color: #fff; border-radius: 10px; width: 38px; height: 38px; align-items: center; justify-content: center; font-size: 1.2rem; }
+            .kw-backdrop { position: fixed; inset: 0; background: rgba(31,29,43,.45); z-index: 1035; }
+            body.kw-sidebar-open .kw-backdrop { display: block; }
+            .kw-main { margin-left: 0; }
+            .kw-hamburger { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+            .kw-topbar { padding: .7rem 1rem; }
+            .kw-content { padding: 1.25rem 1rem 1.5rem; }
+            .kw-upgrade { margin: 1rem 1rem 0; }
+            .kw-footer { padding: 1rem; }
         }
     </style>
+    @await RenderSectionAsync("Styles", required: false)
 </head>
-<body>
+<body class="kw-dash" data-kw-section="@activeSection">
+    <a class="visually-hidden-focusable position-absolute top-0 start-0 m-2 p-2 bg-white rounded shadow" style="z-index:2000" href="#kw-main">İçeriğe geç</a>
 
-    <!-- Sidebar -->
-    <div class="sidebar">
-        <div class="brand-logo">
-            <i class="bi bi-stars"></i> KarWedding
+    <aside id="kwSidebar" class="kw-sidebar" aria-label="Panel menüsü">
+        <div class="d-flex align-items-center">
+            <a class="kw-brand" href="/Admin/Index" aria-label="KarWed panel ana sayfası">
+                <i class="bi bi-stars" aria-hidden="true"></i> KarWed
+            </a>
+            <button type="button" class="kw-sidebar-close" data-kw-sidebar-close aria-label="Menüyü kapat">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
         </div>
-        
-        <nav class="nav flex-column">
-            <a class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "Index" ? "active" : "")" href="/Admin/Index">
-                <i class="bi bi-house-door"></i> Ana Sayfa
+
+        @* Etkinlik seçici *@
+        <div class="kw-switcher dropdown">
+            @if (dash.Events.Count > 0)
+            {
+                var current = dash.Events.FirstOrDefault(e => e.Id == currentId);
+                <button class="kw-switcher-btn" type="button" id="kwEventSwitcher" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" aria-label="Etkinlik seç">
+                    <i class="bi bi-calendar-heart fs-5" aria-hidden="true"></i>
+                    <span class="flex-grow-1 overflow-hidden">
+                        <span class="kw-switcher-name">@(current?.CoupleName ?? "Etkinlik seçin")</span>
+                        @if (current != null)
+                        {
+                            <span class="kw-switcher-meta">@current.EventDate.ToString("d MMMM yyyy", tr)</span>
+                        }
+                        else
+                        {
+                            <span class="kw-switcher-meta">@dash.Events.Count etkinlik</span>
+                        }
+                    </span>
+                    <i class="bi bi-chevron-expand" aria-hidden="true"></i>
+                </button>
+                <ul class="dropdown-menu" aria-labelledby="kwEventSwitcher">
+                    @foreach (var ev in dash.Events)
+                    {
+                        var isCurrent = ev.Id == currentId;
+                        <li>
+                            <a class="dropdown-item @(isCurrent ? "active" : "")" asp-controller="Admin" asp-action="@switchAction" asp-route-id="@ev.Id" aria-current="@(isCurrent ? "true" : null)">
+                                <span class="d-flex align-items-center gap-2">
+                                    <span class="fw-semibold text-truncate">@ev.CoupleName</span>
+                                    @if (isCurrent)
+                                    {
+                                        <i class="bi bi-check2 ms-auto" aria-hidden="true"></i>
+                                    }
+                                </span>
+                                <small class="text-muted">@ev.EventDate.ToString("d MMM yyyy", tr) · @PlanConfig.DisplayName(ev.PlanType)</small>
+                            </a>
+                        </li>
+                    }
+                    <li><hr class="dropdown-divider" /></li>
+                    <li><a class="dropdown-item" asp-controller="Admin" asp-action="Events"><i class="bi bi-grid me-2" aria-hidden="true"></i>Tüm etkinliklerim</a></li>
+                    <li><a class="dropdown-item" asp-controller="Admin" asp-action="CreateEvent"><i class="bi bi-plus-circle me-2" aria-hidden="true"></i>Yeni etkinlik</a></li>
+                </ul>
+            }
+            else
+            {
+                <a class="kw-switcher-btn text-decoration-none" asp-controller="Admin" asp-action="CreateEvent">
+                    <i class="bi bi-plus-circle fs-5" aria-hidden="true"></i>
+                    <span class="kw-switcher-name">İlk etkinliğini oluştur</span>
+                </a>
+            }
+        </div>
+
+        <nav aria-label="Ana menü">
+            <div class="kw-nav-label">Etkinlik</div>
+            <a class="kw-nav-link @Active("Index")" aria-current="@Current("Index")" asp-controller="Admin" asp-action="Index" asp-route-id="@currentId">
+                <i class="bi bi-house-door" aria-hidden="true"></i> Panel
             </a>
-            <a class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "Album" ? "active" : "")" href="/Admin/Album">
-                <i class="bi bi-images"></i> Dijital Albüm
+            @if (dash.HasCurrentEvent)
+            {
+                <a class="kw-nav-link @Active("Moderation")" aria-current="@Current("Moderation")" asp-controller="Admin" asp-action="Moderation" asp-route-id="@currentId">
+                    <i class="bi bi-shield-check" aria-hidden="true"></i> Moderasyon
+                    <span class="kw-nav-badge" data-kw-pending-badge aria-label="Onay bekleyen içerik sayısı" hidden="@(dash.PendingCount == 0)"><span data-kw-pending>@dash.PendingCount</span></span>
+                </a>
+                <a class="kw-nav-link @Active("Album")" aria-current="@Current("Album")" asp-controller="Admin" asp-action="Album" asp-route-id="@currentId">
+                    <i class="bi bi-images" aria-hidden="true"></i> Albüm
+                </a>
+                <a class="kw-nav-link @Active("Settings")" aria-current="@Current("Settings")" asp-controller="Admin" asp-action="EditEvent" asp-route-id="@currentId">
+                    <i class="bi bi-sliders" aria-hidden="true"></i> Etkinlik Ayarları
+                </a>
+                @if (!string.IsNullOrEmpty(dash.SlideshowUrl))
+                {
+                    <a class="kw-nav-link" href="@dash.SlideshowUrl" target="_blank" rel="noopener">
+                        <i class="bi bi-display" aria-hidden="true"></i> Slayt Gösterisi
+                        <i class="bi bi-box-arrow-up-right kw-ext" aria-hidden="true"></i><span class="visually-hidden">(yeni sekmede açılır)</span>
+                    </a>
+                }
+            }
+
+            <div class="kw-nav-label">Hesap</div>
+            <a class="kw-nav-link @Active("Events")" aria-current="@Current("Events")" asp-controller="Admin" asp-action="Events">
+                <i class="bi bi-calendar3" aria-hidden="true"></i> Etkinliklerim
             </a>
-            <a class="nav-link" href="#" onclick="alert('Bu özellik yakında!');">
-                <i class="bi bi-gear"></i> Ayarlar
+            <a class="kw-nav-link @Active("Create")" aria-current="@Current("Create")" asp-controller="Admin" asp-action="CreateEvent">
+                <i class="bi bi-plus-circle" aria-hidden="true"></i> Yeni Etkinlik
+            </a>
+            <a class="kw-nav-link @Active("Account")" aria-current="@Current("Account")" href="/Account/Settings">
+                <i class="bi bi-person-gear" aria-hidden="true"></i> Hesap Ayarları
             </a>
         </nav>
 
-        <div class="sidebar-footer">
-            <a href="#" class="nav-link" style="padding: 0; margin-bottom: 1rem; opacity: 0.7;">
-                <i class="bi bi-envelope"></i> İletişime Geçin
-            </a>
-            
-            <div class="event-switcher">
-                <span class="text-truncate" style="max-width: 180px;">
-                    @if(ViewBag.EventName != null) { @ViewBag.EventName } else { <text>Etkinliğim</text> }
-                </span>
-                <i class="bi bi-chevron-down"></i>
-            </div>
-
-            <form asp-controller="Account" asp-action="Logout" method="post" id="logoutForm" class="d-inline">
-                @Html.AntiForgeryToken()
-                <button type="submit" class="logout-link bg-transparent border-0 p-0 w-100 text-start">
-                    <i class="bi bi-box-arrow-right"></i> Çıkış Yap
+        <div class="kw-sidebar-footer">
+            @if (dash.HasCurrentEvent)
+            {
+                <div class="px-2 mb-2">
+                    <span class="kw-plan-pill"><i class="bi @(dash.IsPaid ? "bi-gem" : "bi-tag")" aria-hidden="true"></i> @PlanConfig.DisplayName(dash.CurrentPlan) plan</span>
+                </div>
+            }
+            @if (User.Identity?.Name is string userName)
+            {
+                <div class="kw-user" title="@userName"><i class="bi bi-person-circle me-1" aria-hidden="true"></i>@userName</div>
+            }
+            <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                <button type="submit" class="kw-nav-link">
+                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Çıkış Yap
                 </button>
             </form>
         </div>
-    </div>
+    </aside>
+    <div class="kw-backdrop" data-kw-sidebar-close aria-hidden="true"></div>
 
-    <!-- Main Content -->
-    <div class="main-content">
-        <!-- Plan Banner -->
-        @{
-            var currentPlan = ViewBag.CurrentPlan as dugunsalonu.Models.PlanType? ?? dugunsalonu.Models.PlanType.Free;
-        }
+    <div class="kw-main">
+        <header class="kw-topbar">
+            <button type="button" class="kw-hamburger" data-kw-sidebar-toggle aria-controls="kwSidebar" aria-expanded="false" aria-label="Menüyü aç">
+                <i class="bi bi-list" aria-hidden="true"></i>
+            </button>
+            <h1>@(string.IsNullOrWhiteSpace(pageTitle) ? "Panel" : pageTitle)</h1>
+            @if (dash.HasCurrentEvent)
+            {
+                <span class="kw-live" id="kwLive" data-state="connecting" role="status" aria-live="polite" title="Canlı bildirim bağlantısı">
+                    <span class="kw-live-dot" aria-hidden="true"></span><span class="kw-live-text">Bağlanıyor…</span>
+                </span>
+            }
+        </header>
 
-        @if (currentPlan == dugunsalonu.Models.PlanType.Free)
+        @if (showUpgrade)
         {
-            <div class="top-banner">
-                <div class="d-flex align-items-center gap-2">
-                    <i class="bi bi-info-circle-fill"></i>
-                    <span>Şu anda sınırlı <strong>Ücretsiz Üyelik</strong> planındasın. KarWedding'in daha gelişmiş özelliklerinden yararlanmak için Pro aboneliğine geç!</span>
-                </div>
-                <div class="d-flex align-items-center gap-3">
-                    <a href="/Payment/Checkout?plan=Pro" class="upgrade-btn fw-bold" style="background: rgba(255,255,255,0.9); color: #E98E85;">Pro'ya Yükselt</a>
-                    <i class="bi bi-x-lg" style="cursor: pointer;" onclick="this.closest('.top-banner').style.display='none'"></i>
-                </div>
-            </div>
-        }
-        else if (currentPlan == dugunsalonu.Models.PlanType.Pro)
-        {
-            <div class="top-banner" style="background: linear-gradient(90deg, #28a745 0%, #20c997 100%);">
-                <div class="d-flex align-items-center gap-2">
-                    <i class="bi bi-trophy-fill"></i>
-                    <span><strong>Pro</strong> üyeliğiniz aktif! Sınırsız içerik yükleme ve tüm premium özellikler sizin.</span>
-                </div>
-                <div class="d-flex align-items-center gap-1">
-                    <i class="bi bi-x-lg" style="cursor: pointer;" onclick="this.closest('.top-banner').style.display='none'"></i>
-                </div>
-            </div>
-        }
-        else if (currentPlan == dugunsalonu.Models.PlanType.SalonBusiness)
-        {
-            <div class="top-banner" style="background: linear-gradient(90deg, #fd7e14 0%, #ffc107 100%);">
-                <div class="d-flex align-items-center gap-2">
-                    <i class="bi bi-building"></i>
-                    <span><strong>Salon Business</strong> üyeliğiniz aktif! Sınırsız etkinlik ve salon markalaşması sizin.</span>
-                </div>
-                <div class="d-flex align-items-center gap-1">
-                    <i class="bi bi-x-lg" style="cursor: pointer;" onclick="this.closest('.top-banner').style.display='none'"></i>
-                </div>
+            <div class="kw-upgrade" id="kwUpgrade" data-event="@currentId" role="region" aria-label="Plan yükseltme">
+                <i class="bi bi-stars" aria-hidden="true"></i>
+                <p>
+                    <strong>@dash.CurrentEventName</strong> şu an <strong>Ücretsiz</strong> planda:
+                    @PlanConfig.GetUploadLimitInt(dugunsalonu.Models.PlanType.Free) yükleme, @PlanConfig.GetUploadDaysInt(dugunsalonu.Models.PlanType.Free) gün yükleme süresi, @PlanConfig.GetStorageDaysInt(dugunsalonu.Models.PlanType.Free) gün saklama.
+                    Pro ile sınırsız yükleme, @PlanConfig.GetUploadDaysInt(dugunsalonu.Models.PlanType.Pro) gün yükleme ve @PlanConfig.GetStorageDaysInt(dugunsalonu.Models.PlanType.Pro) gün saklama.
+                </p>
+                <a class="kw-btn kw-btn-light kw-btn-sm" href="/Payment/Checkout?plan=Pro&amp;eventId=@currentId">Pro'ya yükselt</a>
+                <button type="button" class="btn-close" aria-label="Bildirimi kapat" data-kw-upgrade-close></button>
             </div>
         }
 
-        <div class="dashboard-container">
+        <main id="kw-main" class="kw-content" tabindex="-1">
             @RenderBody()
-        </div>
+        </main>
 
-        <div class="dashboard-footer">
-            <span>&copy; 2026 KarWedding. Bütün hakları gizlidir.</span>
-            <div class="d-flex gap-2 text-muted">
-                <i class="bi bi-credit-card-2-front" style="font-size: 1.5rem;"></i>
-                <i class="bi bi-wallet2" style="font-size: 1.5rem;"></i>
+        <footer class="kw-footer">
+            <span>&copy; @AppTime.Now.Year KarWed. Tüm hakları saklıdır.</span>
+            <span class="d-flex gap-3">
+                <a href="/Home/Privacy">Gizlilik</a>
+                <a href="/Account/Settings">Hesap</a>
+            </span>
+        </footer>
+    </div>
+
+    @* Onay penceresi (kwConfirm) — confirm() yerine *@
+    <div class="modal fade" id="kwConfirmModal" tabindex="-1" aria-labelledby="kwConfirmTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: var(--kw-radius); border: 0;">
+                <div class="modal-header border-0 pb-1">
+                    <h2 class="modal-title h5 fw-bold" id="kwConfirmTitle">Emin misiniz?</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body pt-1 text-muted" id="kwConfirmBody"></div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="kw-btn kw-btn-outline kw-btn-sm" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="button" class="kw-btn kw-btn-primary kw-btn-sm" id="kwConfirmOk">Onayla</button>
+                </div>
             </div>
         </div>
     </div>
 
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @if (dash.HasCurrentEvent)
+    {
+        <partial name="_SignalRScript" />
+    }
+    <script>
+        (function () {
+            // ---- Mobil kenar menü ----
+            var body = document.body;
+            var sidebar = document.getElementById('kwSidebar');
+            var toggles = document.querySelectorAll('[data-kw-sidebar-toggle]');
+            function setSidebar(open) {
+                body.classList.toggle('kw-sidebar-open', open);
+                toggles.forEach(function (b) { b.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+                if (open) {
+                    var first = sidebar.querySelector('a, button');
+                    if (first) first.focus();
+                } else if (toggles[0] && sidebar.contains(document.activeElement)) {
+                    toggles[0].focus();
+                }
+            }
+            toggles.forEach(function (b) { b.addEventListener('click', function () { setSidebar(!body.classList.contains('kw-sidebar-open')); }); });
+            document.querySelectorAll('[data-kw-sidebar-close]').forEach(function (b) { b.addEventListener('click', function () { setSidebar(false); }); });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && body.classList.contains('kw-sidebar-open')) setSidebar(false);
+            });
+            window.matchMedia('(min-width: 992px)').addEventListener('change', function (m) { if (m.matches) setSidebar(false); });
+
+            // ---- Yükseltme bandı (etkinlik başına kapatılabilir) ----
+            var upgrade = document.getElementById('kwUpgrade');
+            if (upgrade) {
+                var key = 'kw-upgrade-dismissed-' + upgrade.getAttribute('data-event');
+                try { if (localStorage.getItem(key)) upgrade.remove(); } catch (e) { }
+                var close = upgrade.querySelector('[data-kw-upgrade-close]');
+                if (close) close.addEventListener('click', function () {
+                    try { localStorage.setItem(key, '1'); } catch (e) { }
+                    upgrade.remove();
+                });
+            }
+        })();
+
+        // Onay penceresi: kwConfirm({ title, message, confirmText, danger }) → Promise<boolean>
+        window.kwConfirm = function (opts) {
+            opts = opts || {};
+            var el = document.getElementById('kwConfirmModal');
+            if (!el || !window.bootstrap) return Promise.resolve(window.confirm(opts.message || 'Emin misiniz?'));
+            document.getElementById('kwConfirmTitle').textContent = opts.title || 'Emin misiniz?';
+            document.getElementById('kwConfirmBody').textContent = opts.message || '';
+            var ok = document.getElementById('kwConfirmOk');
+            ok.textContent = opts.confirmText || 'Onayla';
+            ok.className = 'kw-btn kw-btn-sm ' + (opts.danger ? 'kw-btn-danger' : 'kw-btn-primary');
+            var modal = bootstrap.Modal.getOrCreateInstance(el);
+            return new Promise(function (resolve) {
+                var result = false;
+                function onOk() { result = true; modal.hide(); }
+                function onHidden() {
+                    ok.removeEventListener('click', onOk);
+                    el.removeEventListener('hidden.bs.modal', onHidden);
+                    resolve(result);
+                }
+                ok.addEventListener('click', onOk);
+                el.addEventListener('hidden.bs.modal', onHidden);
+                el.addEventListener('shown.bs.modal', function () { ok.focus(); }, { once: true });
+                modal.show();
+            });
+        };
+
+        // Bekleyen sayısını tüm rozet/sayaçlarda günceller.
+        window.kwSetPending = function (count) {
+            document.querySelectorAll('[data-kw-pending]').forEach(function (el) { el.textContent = count; });
+            document.querySelectorAll('[data-kw-pending-badge]').forEach(function (el) { el.hidden = !count; });
+        };
+
+        @if (dash.HasCurrentEvent)
+        {
+            <text>
+            // ---- Canlı bağlantı (AdminHub): bekleyen sayısı + diğer sayfalara olay yayını ----
+            (function () {
+                var eventId = @Json.Serialize(currentId);
+                var lastCount = @dash.PendingCount;
+                var live = document.getElementById('kwLive');
+                var labels = { connected: 'Canlı', reconnecting: 'Yeniden bağlanıyor…', disconnected: 'Bağlantı yok', connecting: 'Bağlanıyor…' };
+                function setLive(state) {
+                    if (!live) return;
+                    live.setAttribute('data-state', state);
+                    live.querySelector('.kw-live-text').textContent = labels[state] || state;
+                }
+                if (typeof kwHub !== 'function') { setLive('disconnected'); return; }
+                var conn = kwHub('/adminHub', function (c) { return c.invoke('JoinEventGroup', eventId); }, {
+                    onStateChange: setLive,
+                    onReconnected: function () { document.dispatchEvent(new CustomEvent('kw:reconnected')); }
+                });
+                if (!conn) { setLive('disconnected'); return; }
+                window.kwAdminHub = conn;
+                conn.on('NewPendingItems', function (count) {
+                    var increased = count > lastCount;
+                    lastCount = count;
+                    kwSetPending(count);
+                    document.dispatchEvent(new CustomEvent('kw:pending', { detail: { count: count, increased: increased } }));
+                    if (increased && document.body.getAttribute('data-kw-section') !== 'Moderation') {
+                        kwToast('Onay bekleyen yeni içerik var (' + count + ').', 'info', 5000);
+                    }
+                });
+            })();
+            </text>
+        }
+    </script>
+    @if (!string.IsNullOrEmpty(successMessage) || !string.IsNullOrEmpty(errorMessage) || !string.IsNullOrEmpty(infoMessage))
+    {
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                @if (!string.IsNullOrEmpty(successMessage)) { <text>kwToast(@Json.Serialize(successMessage), 'success', 6000);</text> }
+                @if (!string.IsNullOrEmpty(errorMessage)) { <text>kwToast(@Json.Serialize(errorMessage), 'error', 7000);</text> }
+                @if (!string.IsNullOrEmpty(infoMessage)) { <text>kwToast(@Json.Serialize(infoMessage), 'info', 6000);</text> }
+            });
+        </script>
+    }
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

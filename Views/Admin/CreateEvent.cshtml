@@ -1,62 +1,77 @@
-@model dugunsalonu.Models.WeddingEvent
+@model CreateEventViewModel
+@inject IFileService FileService
 @{
     ViewData["Title"] = "Yeni Etkinlik";
+    var maxMb = FileService.MaxFileSizeBytes / (1024 * 1024);
 }
 
-<div class="container mt-4">
-    <div class="row justify-content-center">
-        <div class="col-md-6">
-            <div class="card shadow">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0">Yeni Düğün Etkinliği</h4>
-                </div>
-                <div class="card-body">
-                    <form asp-action="CreateEvent" enctype="multipart/form-data">
-                        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-                        
-                        <div class="mb-3">
-                            <label asp-for="CoupleName" class="form-label"></label>
-                            <input asp-for="CoupleName" class="form-control" placeholder="Örn: Ahmet & Ayşe" />
-                            <span asp-validation-for="CoupleName" class="text-danger"></span>
-                        </div>
+@section Styles {
+    <partial name="_EventFormStyles" />
+}
 
-                        <div class="mb-3">
-                            <label asp-for="EventDate" class="form-label"></label>
-                            <input asp-for="EventDate" type="date" class="form-control" />
-                            <span asp-validation-for="EventDate" class="text-danger"></span>
-                        </div>
+<div class="kw-page-head">
+    <div>
+        <h2>Yeni etkinlik oluştur</h2>
+        <p class="kw-sub">Birkaç bilgi yeter; QR kodun ve misafir sayfan hemen hazır olur.</p>
+    </div>
+</div>
 
-                        <div class="mb-3">
-                            <label asp-for="ThemeColor" class="form-label">Tema Rengi</label>
-                            <input asp-for="ThemeColor" type="color" class="form-control form-control-color" value="#D4AF37" title="Tema rengi seçin">
-                        </div>
-
-                        <hr class="my-4">
-                        <h5 class="mb-3 text-muted">Salon Ayarları (Opsiyonel)</h5>
-
-                        <div class="mb-3">
-                            <label asp-for="SalonName" class="form-label">Salon Adı</label>
-                            <input asp-for="SalonName" class="form-control" placeholder="Örn: Grand Hotel Balo Salonu" />
-                            <span asp-validation-for="SalonName" class="text-danger"></span>
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label">Salon Logosu</label>
-                            <input type="file" name="logoFile" class="form-control" accept=".jpg,.jpeg,.png" />
-                            <div class="form-text">Salon logosunu yükleyerek "KarWedding" logosunu değiştirebilirsiniz.</div>
-                        </div>
-
-                        <div class="d-grid gap-2">
-                            <button type="submit" class="btn btn-primary">Oluştur</button>
-                            <a asp-action="Index" class="btn btn-outline-secondary">İptal</a>
-                        </div>
-                    </form>
-                </div>
+<div class="row justify-content-center">
+    <div class="col-xl-9">
+        @if (Model.PendingPlan is { } plan && PlanConfig.IsPaid(plan))
+        {
+            <div class="kw-demo-banner mb-3">
+                <i class="bi bi-gem me-1" aria-hidden="true"></i>
+                Satın aldığın <strong>@PlanConfig.DisplayName(plan)</strong> planı bu etkinliğe otomatik olarak uygulanacak.
             </div>
-        </div>
+        }
+
+        <form asp-action="CreateEvent" method="post" enctype="multipart/form-data" data-kw-form novalidate>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <section class="kw-card kw-form-section">
+                <h3><i class="bi bi-calendar-heart" aria-hidden="true"></i> Etkinlik bilgileri</h3>
+                <p class="kw-section-desc">Bu bilgileri daha sonra Etkinlik Ayarları'ndan değiştirebilirsin.</p>
+                <partial name="_EventFormFields" model="Model" />
+            </section>
+
+            <section class="kw-card kw-form-section">
+                <h3><i class="bi bi-building" aria-hidden="true"></i> Salon bilgileri <span class="badge rounded-pill bg-light text-muted fw-semibold">İsteğe bağlı</span></h3>
+                <p class="kw-section-desc">
+                    Salon adı ve logosu misafir sayfasında, slayt gösterisinde ve QR kartında yalnızca <strong>Salon Business</strong> planında gösterilir.
+                    Şimdiden ekleyebilirsin.
+                </p>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="SalonName" class="form-label"></label>
+                        <input asp-for="SalonName" class="form-control" placeholder="Örn: Grand Hotel Balo Salonu" maxlength="150" />
+                        <span asp-validation-for="SalonName" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="LogoFile" class="form-label"></label>
+                        <input asp-for="LogoFile" type="file" class="form-control" accept="image/png,image/jpeg,image/webp" data-kw-logo-input aria-describedby="logoHelp" />
+                        <div class="form-text" id="logoHelp">PNG, JPG veya WEBP · en fazla @maxMb MB.</div>
+                        <span asp-validation-for="LogoFile" class="text-danger small"></span>
+                        <div class="kw-logo-preview mt-2" data-kw-logo-preview hidden></div>
+                    </div>
+                </div>
+            </section>
+
+            <p class="small text-muted px-1">
+                <i class="bi bi-shield-check me-1" aria-hidden="true"></i>
+                Varsayılan olarak misafir yüklemeleri senin onayından sonra yayınlanır. İstersen ayarlardan otomatik onaya geçebilirsin.
+            </p>
+
+            <div class="kw-savebar">
+                <a asp-action="Events" class="kw-btn kw-btn-outline">Vazgeç</a>
+                <button type="submit" class="kw-btn kw-btn-primary" data-kw-submit="Oluşturuluyor…">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i> Etkinliği oluştur
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 
 @section Scripts {
-    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    <partial name="_EventFormScripts" />
 }

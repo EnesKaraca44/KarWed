@@ -1,77 +1,267 @@
+@using dugunsalonu.ViewModels
+@inject dugunsalonu.Services.IEventUrlService Urls
+@*
+    Misafir sayfalarının ortak düzeni (albüm, yükleme, teşekkür).
+    Sayfa şunları ayarlar:
+      ViewData["GuestEvent"] = WeddingEvent   (tema rengi, marka, başlık)
+      ViewData["Title"]      = sayfa başlığı
+    Bölümler: HeaderStart, HeaderEnd (başlık çubuğu), Head (ek <head> içeriği), Scripts.
+    Etkinlik tema rengi CSS değişkenleri: --event-color, --event-color-rgb, --event-on-color (renk zemin üzerindeki yazı),
+    --event-ink (beyaz zeminde okunabilir koyu ton). Çok açık renklerde marka morunu kullanır.
+*@
+@{
+    var ev = ViewData["GuestEvent"] as WeddingEvent;
+    var primary = GuestTheme.Primary(ev?.ThemeColor);
+    var onPrimary = GuestTheme.OnPrimary(primary);
+    var ink = GuestTheme.Ink(primary);
+    var rgb = GuestTheme.RgbTriplet(primary);
+
+    var customBranding = ev != null && PlanConfig.CanUseCustomBranding(ev.PlanType);
+    var logoUrl = customBranding && !string.IsNullOrWhiteSpace(ev!.LogoUrl) && ev.LogoUrl.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase)
+        ? ev.LogoUrl : null;
+    var salonName = customBranding && !string.IsNullOrWhiteSpace(ev!.SalonName) ? ev.SalonName : null;
+
+    var pageTitle = ViewData["Title"] as string ?? "Anı Albümü";
+    var fullTitle = ev == null ? pageTitle : $"{pageTitle} · {ev.CoupleName}";
+    if (!customBranding) { fullTitle += " | KarWed"; }
+    var baseUrl = Urls.GetBaseUrl();
+}
 <!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>@ViewData["Title"] - Dijital Düğün Albümü</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="@primary" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>@fullTitle</title>
+    <meta name="description" content="Fotoğraflarınızı ve güzel dileklerinizi paylaşın, anıları birlikte biriktirelim." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="@(ev?.CoupleName ?? "KarWed") — Anı Albümü" />
+    <meta property="og:description" content="Fotoğraflarınızı ve güzel dileklerinizi paylaşın, anıları birlikte biriktirelim." />
+    @if (!customBranding)
+    {
+        <meta property="og:image" content="@(baseUrl)/img/og-image.jpg" />
+    }
+    <link rel="icon" href="~/img/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="~/img/apple-touch-icon.png" />
+
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/brand.css" asp-append-version="true" />
+
     <style>
         :root {
-            --primary-color: #FF5A5F; /* Updated to Coral */
-            --text-dark: #1A1A1A;
-            --bg-light: #F9F9F9;
+            --event-color: @primary;
+            --event-color-rgb: @rgb;
+            --event-on-color: @onPrimary;
+            --event-ink: @ink;
+            --gw-max: 1120px;
+            --gw-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
         }
+
+        html { -webkit-text-size-adjust: 100%; }
         body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            background-color: var(--bg-light);
-            color: var(--text-dark);
-        }
-        h1, h2, h3, .serif-font {
-            font-family: 'Plus Jakarta Sans', sans-serif; /* Unified font */
-            font-weight: 700;
-        }
-        .btn-gold {
-            background-color: var(--primary-color);
-            color: white;
-            border: none;
-            border-radius: 50px;
-            padding: 12px 30px;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            transition: all 0.3s;
-        }
-            background-color: #E0484D;
-            color: white;
-            transform: translateY(-2px);
-            box-shadow: 0 4px 15px rgba(255, 90, 95, 0.3);
-        }
-        .card-custom {
-            border: none;
-            border-radius: 12px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
-            transition: transform 0.2s;
-        }
-        .floating-btn {
-            position: fixed;
-            bottom: 30px;
-            right: 30px;
-            width: 60px;
-            height: 60px;
-            border-radius: 50%;
-            background: var(--primary-color);
-            color: white;
+            min-height: 100vh;
             display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 24px;
-            box-shadow: 0 4px 15px rgba(255, 90, 95, 0.4);
-            z-index: 1000;
-            cursor: pointer;
+            flex-direction: column;
+            background:
+                radial-gradient(1200px 500px at 50% -200px, rgba(var(--event-color-rgb), 0.14), transparent 70%),
+                var(--kw-bg);
+            padding-bottom: env(safe-area-inset-bottom);
         }
+        .gw-skip { position: absolute; left: -9999px; top: 0; z-index: 3000; }
+        .gw-skip:focus { left: 1rem; top: 1rem; background: #fff; padding: .5rem 1rem; border-radius: var(--kw-radius-sm); box-shadow: var(--kw-shadow); }
+
+        /* Başlık çubuğu */
+        .gw-header {
+            position: sticky;
+            top: 0;
+            z-index: 1020;
+            background: rgba(255, 255, 255, 0.85);
+            -webkit-backdrop-filter: saturate(160%) blur(12px);
+            backdrop-filter: saturate(160%) blur(12px);
+            border-bottom: 1px solid var(--kw-border);
+        }
+        .gw-header-inner {
+            max-width: var(--gw-max);
+            margin: 0 auto;
+            min-height: 60px;
+            padding: .5rem 1rem;
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            gap: .5rem;
+        }
+        .gw-header-start { justify-self: start; display: flex; align-items: center; gap: .5rem; min-width: 0; }
+        .gw-header-end { justify-self: end; display: flex; align-items: center; gap: .5rem; }
+        .gw-brand { display: inline-flex; align-items: center; gap: .45rem; text-decoration: none; color: var(--kw-text); font-weight: 700; max-width: 52vw; }
+        .gw-brand img { max-height: 38px; max-width: 160px; object-fit: contain; }
+        .gw-brand .gw-salon { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .gw-mark { font-weight: 800; letter-spacing: -0.02em; color: var(--kw-primary); font-size: 1.05rem; display: inline-flex; align-items: center; gap: .35rem; text-decoration: none; }
+        .gw-icon-link {
+            display: inline-flex; align-items: center; gap: .35rem;
+            color: var(--kw-text); text-decoration: none; font-weight: 600; font-size: .92rem;
+            padding: .45rem .7rem; border-radius: 999px;
+        }
+        .gw-icon-link:hover { background: rgba(var(--event-color-rgb), .1); color: var(--event-ink); }
+
+        /* İçerik */
+        .gw-main { flex: 1 0 auto; width: 100%; }
+        .gw-container { max-width: var(--gw-max); margin: 0 auto; padding: 0 1rem; }
+        .gw-narrow { max-width: 640px; margin: 0 auto; padding: 0 1rem; }
+
+        .gw-couple {
+            font-family: var(--gw-serif);
+            font-style: italic;
+            font-weight: 600;
+            font-size: clamp(2rem, 7vw, 3.6rem);
+            line-height: 1.1;
+            color: var(--kw-dark);
+            overflow-wrap: anywhere;
+        }
+        .gw-eyebrow {
+            display: inline-flex; align-items: center; gap: .4rem;
+            font-size: .8rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+            color: var(--event-ink);
+            background: rgba(var(--event-color-rgb), .1);
+            padding: .35rem .8rem; border-radius: 999px;
+        }
+        .gw-welcome {
+            white-space: pre-line;
+            overflow-wrap: anywhere;
+            color: var(--kw-muted);
+            font-size: 1.02rem;
+            max-width: 560px;
+            margin: 0 auto;
+        }
+
+        /* Etkinlik rengindeki buton */
+        .gw-btn-event { background: var(--event-color); color: var(--event-on-color); box-shadow: 0 8px 22px rgba(var(--event-color-rgb), .32); }
+        .gw-btn-event:hover, .gw-btn-event:focus-visible { color: var(--event-on-color); transform: translateY(-1px); filter: brightness(1.05); box-shadow: 0 12px 28px rgba(var(--event-color-rgb), .38); }
+        .gw-btn-soft { background: rgba(var(--event-color-rgb), .1); color: var(--event-ink); }
+        .gw-btn-soft:hover { background: rgba(var(--event-color-rgb), .16); color: var(--event-ink); }
+
+        /* Alt bilgi */
+        .gw-footer { flex-shrink: 0; padding: 2rem 1rem 2.5rem; text-align: center; color: var(--kw-muted); font-size: .85rem; }
+        .gw-footer a { color: var(--kw-muted); text-decoration: underline; text-underline-offset: 3px; }
+        .gw-footer a:hover { color: var(--event-ink); }
+        .gw-footer .gw-dot { margin: 0 .5rem; opacity: .5; }
+
     </style>
+    @await RenderSectionAsync("Head", required: false)
 </head>
 <body>
-    <div class="container-fluid p-0">
-        @RenderBody()
-    </div>
+    <a class="gw-skip" href="#gw-main">İçeriğe geç</a>
 
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
-    <script src="~/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/masonry-layout@4.2.2/dist/masonry.pkgd.min.js" async></script>
+    <header class="gw-header">
+        <div class="gw-header-inner">
+            <div class="gw-header-start">
+                @await RenderSectionAsync("HeaderStart", required: false)
+            </div>
+
+            @if (logoUrl != null)
+            {
+                <a class="gw-brand" href="@(ev != null ? $"/event/{Uri.EscapeDataString(ev.Slug)}" : "/")">
+                    <img src="@logoUrl" alt="@(salonName ?? "Salon logosu")" />
+                </a>
+            }
+            else if (salonName != null)
+            {
+                <a class="gw-brand" href="@(ev != null ? $"/event/{Uri.EscapeDataString(ev.Slug)}" : "/")">
+                    <i class="bi bi-stars" aria-hidden="true" style="color: var(--event-ink)"></i>
+                    <span class="gw-salon">@salonName</span>
+                </a>
+            }
+            else
+            {
+                <a class="gw-mark" href="/" aria-label="KarWed ana sayfa">
+                    <i class="bi bi-camera2" aria-hidden="true"></i><span>KarWed</span>
+                </a>
+            }
+
+            <div class="gw-header-end">
+                @await RenderSectionAsync("HeaderEnd", required: false)
+            </div>
+        </div>
+    </header>
+
+    <main id="gw-main" class="gw-main" tabindex="-1">
+        @RenderBody()
+    </main>
+
+    <footer class="gw-footer">
+        @if (salonName != null)
+        {
+            <span>@salonName</span><span class="gw-dot" aria-hidden="true">•</span>
+        }
+        <a asp-controller="Home" asp-action="Privacy">KVKK Aydınlatma Metni</a>
+        @if (!customBranding)
+        {
+            <span class="gw-dot" aria-hidden="true">•</span>
+            <a href="/">KarWed ile oluşturuldu</a>
+        }
+    </footer>
+
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <partial name="_SignalRScript" />
+    <script>
+        // Misafirin yüklemesi onaylandığında / yayınlanmadığında tüm misafir sayfalarında bildirim gösterilir.
+        // Bağlantı yalnızca bu tarayıcıdan daha önce yükleme yapılmışsa açılır.
+        (function () {
+            var UPLOAD_FLAG = 'kw_has_uploads';
+            var hub = null;
+            var counts = { approved: 0, rejected: 0 };
+            var timer = null;
+
+            function hasUploads() {
+                try { return localStorage.getItem(UPLOAD_FLAG) === '1'; } catch (e) { return false; }
+            }
+
+            function flush() {
+                timer = null;
+                var detail = { approved: counts.approved, rejected: counts.rejected };
+                counts = { approved: 0, rejected: 0 };
+                if (!window.kwGuest.suppressToasts) {
+                    if (detail.approved > 0) {
+                        kwToast('Yüklemeniz onaylandı, artık albümde ve büyük ekranda!', 'success', 5000);
+                    }
+                    if (detail.rejected > 0) {
+                        kwToast(detail.rejected > 1
+                            ? detail.rejected + ' yüklemeniz etkinlik sahibi tarafından yayınlanmadı.'
+                            : 'Yüklemelerinizden biri etkinlik sahibi tarafından yayınlanmadı.', 'warning', 6000);
+                    }
+                }
+                document.dispatchEvent(new CustomEvent('kw:guest-status', { detail: detail }));
+            }
+
+            function schedule(kind) {
+                counts[kind]++;
+                if (!timer) timer = setTimeout(flush, 1200);
+            }
+
+            function connect() {
+                if (hub || !window.signalR) return;
+                hub = kwHub('/guestHub', function (c) { return c.invoke('JoinGuestGroup', getGuestSessionId()); });
+                if (!hub) return;
+                hub.on('PhotoApproved', function () { schedule('approved'); });
+                hub.on('PhotoRejected', function () { schedule('rejected'); });
+            }
+
+            window.kwGuest = {
+                suppressToasts: false,
+                hasUploads: hasUploads,
+                markUploaded: function () {
+                    try { localStorage.setItem(UPLOAD_FLAG, '1'); } catch (e) { }
+                    connect();
+                }
+            };
+
+            if (hasUploads()) connect();
+        })();
+    </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

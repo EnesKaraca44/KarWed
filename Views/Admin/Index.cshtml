@@ -1,202 +1,304 @@
-@model IEnumerable<dugunsalonu.Models.WeddingEvent>
-
+@model AdminDashboardViewModel
 @{
-    ViewData["Title"] = "Yönetim Paneli";
-    Layout = "~/Views/Shared/_DashboardLayout.cshtml";
-    var latestEvent = Model.FirstOrDefault();
-    
-    // Generate QR URL if event exists - ViewBag.EventBaseUrl yerel ağ IP kullanır (telefon QR için)
-    var qrUrl = "";
-    var eventUrl = "";
-    if (latestEvent != null)
-    {
-        var domain = ViewBag.EventBaseUrl as string ?? $"{Context.Request.Scheme}://{Context.Request.Host}";
-        eventUrl = $"{domain}/event/{latestEvent.Slug}";
-        qrUrl = $"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data={System.Net.WebUtility.UrlEncode(eventUrl)}&color=000000";
-    }
+    var tr = CultureInfo.GetCultureInfo("tr-TR");
+    var evt = Model.Event;
+    ViewData["Title"] = evt != null ? evt.CoupleName : "Panel";
 }
 
-<style>
-    .stat-card {
-        background: white;
-        border-radius: 16px;
-        padding: 1.5rem;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.03);
-        transition: transform 0.2s;
-        height: 100%;
-        border: 1px solid rgba(0,0,0,0.05);
-    }
-    .stat-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,0.06); }
-    
-    .stat-icon {
-        width: 48px;
-        height: 48px;
-        border-radius: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.5rem;
-        margin-bottom: 1rem;
-    }
+@section Styles {
+    <style>
+        .kw-hero { padding: 1.5rem; position: relative; overflow: hidden; }
+        .kw-hero::after { content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%; background: rgba(var(--kw-primary-rgb), .06); pointer-events: none; }
+        .kw-hero h2 { font-weight: 800; letter-spacing: -.02em; font-size: clamp(1.4rem, 3vw, 2rem); margin: .35rem 0 .25rem; overflow-wrap: anywhere; }
+        .kw-chip { display: inline-flex; align-items: center; gap: .35rem; border-radius: 999px; padding: .2rem .7rem; font-size: .8rem; font-weight: 700; background: rgba(var(--kw-primary-rgb), .08); color: var(--kw-primary); }
+        .kw-chip.success { background: rgba(25,135,84,.1); color: #146c43; }
+        .kw-chip.danger { background: rgba(220,53,69,.1); color: #b02a37; }
+        .kw-chip.secondary { background: #eceaf3; color: #4b4860; }
+        .kw-stat { padding: 1.15rem 1.25rem; height: 100%; display: flex; flex-direction: column; gap: .35rem; text-decoration: none; color: inherit; transition: transform .15s ease, box-shadow .15s ease; }
+        a.kw-stat:hover { transform: translateY(-2px); box-shadow: var(--kw-shadow); color: inherit; }
+        .kw-stat-top { display: flex; align-items: center; justify-content: space-between; color: var(--kw-muted); font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+        .kw-stat-icon { width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.2rem; }
+        .kw-stat-value { font-size: 2rem; font-weight: 800; line-height: 1.1; color: var(--kw-dark); }
+        .kw-stat-foot { font-size: .82rem; color: var(--kw-muted); }
+        .kw-qr-box { background: #fff; border: 1px solid var(--kw-border); border-radius: var(--kw-radius); padding: .75rem; display: inline-block; }
+        .kw-qr-box img { width: 168px; height: 168px; display: block; image-rendering: pixelated; }
+        .kw-link-input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .85rem; background: var(--kw-bg) !important; }
+        .kw-recent { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: .6rem; }
+        .kw-recent-item { aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--kw-bg); display: flex; align-items: center; justify-content: center; text-decoration: none; }
+        .kw-recent-item img { width: 100%; height: 100%; object-fit: cover; }
+        .kw-recent-msg { padding: .6rem; font-size: .78rem; color: var(--kw-text); background: linear-gradient(135deg, rgba(102,126,234,.12), rgba(118,75,162,.14)); width: 100%; height: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; }
+        .kw-steps { counter-reset: step; list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+        .kw-steps li { background: #fff; border: 1px solid var(--kw-border); border-radius: var(--kw-radius); padding: 1.1rem; text-align: left; }
+        .kw-steps li::before { counter-increment: step; content: counter(step); display: inline-flex; width: 32px; height: 32px; border-radius: 50%; background: var(--kw-gradient); color: #fff; font-weight: 800; align-items: center; justify-content: center; margin-bottom: .6rem; }
+        .kw-progress { height: 10px; border-radius: 999px; background: #eceaf3; }
+        .kw-progress .progress-bar { background: var(--kw-gradient); border-radius: 999px; }
+        .kw-progress.warn .progress-bar { background: #f59e0b; }
+        .kw-progress.full .progress-bar { background: var(--kw-danger); }
+        .kw-kv { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem 0; border-bottom: 1px dashed var(--kw-border); font-size: .92rem; }
+        .kw-kv:last-child { border-bottom: 0; }
+        .kw-kv span:first-child { color: var(--kw-muted); }
+    </style>
+}
 
-    .welcome-header {
-        background: white;
-        border-radius: 20px;
-        padding: 2rem;
-        margin-bottom: 2rem;
-        background-image: url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyMCIgY3k9IjIwIiByPSIyIiBmaWxsPSIjNzY0YmEyIiBvcGFjaXR5PSIwLjEiLz48L3N2Zz4=');
-    }
-</style>
-
-@if (latestEvent != null)
+@if (evt == null)
 {
-    <div class="welcome-header">
-        <div class="row align-items-center">
-            <div class="col-lg-8">
-                @if (!string.IsNullOrEmpty(latestEvent.SalonName))
-                {
-                    <div class="d-flex align-items-center mb-3">
-                        @if (!string.IsNullOrEmpty(latestEvent.LogoUrl))
-                        {
-                            <img src="@latestEvent.LogoUrl" alt="Salon Logo" class="me-3 rounded" style="height: 60px; object-fit: contain;">
-                        }
-                        <h2 class="fw-bold text-dark mb-0">@latestEvent.SalonName</h2>
-                    </div>
-                    <p class="text-muted mb-0"><strong>@latestEvent.CoupleName</strong> etkinliği şu an aktif.</p>
-                }
-                else
-                {
-                    <h2 class="fw-bold text-dark mb-2">Hoşgeldin, @User.Identity.Name! 👋</h2>
-                    <p class="text-muted mb-0">Etkinliğin <strong>@latestEvent.CoupleName</strong> için her şey yolunda görünüyor.</p>
-                }
-                
-                <div class="d-flex gap-3 mt-4">
-                    <a href="@eventUrl" target="_blank" class="btn btn-primary rounded-pill px-4">
-                        <i class="bi bi-eye me-2"></i> Albümü Görüntüle
-                    </a>
-                    <button onclick="copyLink()" class="btn btn-outline-primary rounded-pill px-4">
-                        <i class="bi bi-share me-2"></i> Linki Paylaş
-                    </button>
-                    <a href="/Admin/Moderation/@latestEvent.Id" class="btn btn-warning rounded-pill px-4 text-white">
-                        <i class="bi bi-shield-check me-2"></i> Moderasyon
-                    </a>
-                    <a href="/Admin/EditEvent/@latestEvent.Id" class="btn btn-secondary rounded-pill px-4 text-white">
-                        <i class="bi bi-gear-fill me-2"></i> Ayarlar
-                    </a>
-                    <a href="/Admin/DownloadAllPhotos/@latestEvent.Id" class="btn btn-dark rounded-pill px-4">
-                        <i class="bi bi-file-earmark-zip me-2"></i> Tümünü İndir (ZIP)
-                    </a>
-                </div>
+    @* ---------------- İlk etkinlik yok ---------------- *@
+    <div class="kw-card kw-card-pad text-center py-5 px-3">
+        <div class="mb-3"><i class="bi bi-stars" style="font-size:3.5rem;color:var(--kw-primary)" aria-hidden="true"></i></div>
+        <h2 class="fw-bold mb-2">KarWed'e hoş geldin!</h2>
+        <p class="text-muted mx-auto mb-4" style="max-width:560px">
+            İlk etkinliğini oluştur; misafirlerin QR kodu okutarak fotoğraf ve anılarını paylaşsın, sen de hepsini tek yerde topla.
+        </p>
+        @if (Model.PendingPlan is { } plan && PlanConfig.IsPaid(plan))
+        {
+            <div class="kw-demo-banner d-inline-block mb-4 text-start">
+                <i class="bi bi-gem me-1" aria-hidden="true"></i>
+                Satın aldığın <strong>@PlanConfig.DisplayName(plan)</strong> planı oluşturacağın ilk etkinliğe otomatik uygulanacak.
             </div>
-            <div class="col-lg-4 text-center d-none d-lg-block">
-                <img src="@qrUrl" alt="QR" style="width: 120px; border-radius: 12px; border: 4px solid white; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">
-                <div class="small text-muted mt-2">QR Kodun Hazır</div>
-                <a href="/Admin/DownloadQRCode/@latestEvent.Id" class="btn btn-sm btn-outline-dark mt-2 rounded-pill">
-                    <i class="bi bi-download me-1"></i> QR Kartını İndir (.PNG)
-                </a>
-            </div>
+        }
+        <div class="mb-5">
+            <a asp-action="CreateEvent" class="kw-btn kw-btn-primary kw-btn-lg"><i class="bi bi-plus-lg" aria-hidden="true"></i> İlk etkinliğini oluştur</a>
         </div>
+        <ol class="kw-steps mx-auto" style="max-width:860px">
+            <li><strong>Etkinliğini oluştur</strong><div class="text-muted small mt-1">Çift isimleri, tarih ve tema rengini seç. 1 dakika sürer.</div></li>
+            <li><strong>QR kartını paylaş</strong><div class="text-muted small mt-1">Kartı yazdırıp masalara koy ya da linki WhatsApp'tan gönder.</div></li>
+            <li><strong>Anıları topla</strong><div class="text-muted small mt-1">Gelenleri onayla, dev ekranda canlı göster, hepsini ZIP olarak indir.</div></li>
+        </ol>
     </div>
-
-    <!-- Quick Stats Row -->
-    <div class="row g-4 mb-4">
-        <div class="col-md-4">
-            <div class="stat-card">
-                <div class="d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="text-muted small fw-bold text-uppercase ls-1">Toplam Dosya</div>
-                        <h2 class="fw-bold mt-2 mb-0">@(ViewBag.TotalFiles ?? 0)</h2>
-                    </div>
-                    <div class="stat-icon bg-primary bg-opacity-10 text-primary">
-                        <i class="bi bi-images"></i>
-                    </div>
-                </div>
-                <div class="mt-3">
-                    <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2">
-                        <i class="bi bi-arrow-up-short"></i> +@(ViewBag.TodayCount ?? 0) bugün
-                    </span>
-                </div>
-            </div>
-        </div>
-        
-        <div class="col-md-4">
-            <div class="stat-card">
-                <div class="d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="text-muted small fw-bold text-uppercase ls-1">Misafir Sayısı</div>
-                        <h2 class="fw-bold mt-2 mb-0">@(ViewBag.GuestCount ?? 0)</h2>
-                    </div>
-                    <div class="stat-icon bg-info bg-opacity-10 text-info">
-                        <i class="bi bi-people"></i>
-                    </div>
-                </div>
-                 <div class="mt-3">
-                    <span class="badge bg-info bg-opacity-10 text-info rounded-pill px-2">
-                        Aktif Katılım
-                    </span>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-4">
-            <a href="/Admin/Moderation/@latestEvent.Id" class="stat-card text-decoration-none d-block">
-                <div class="d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="text-muted small fw-bold text-uppercase ls-1">Onay Bekleyen</div>
-                        <h2 class="fw-bold mt-2 mb-0 text-warning" id="pending-count">@(ViewBag.PendingCount ?? 0)</h2>
-                    </div>
-                    <div class="stat-icon bg-warning bg-opacity-10 text-warning">
-                        <i class="bi bi-hourglass-split"></i>
-                    </div>
-                </div>
-                <div class="mt-3">
-                    <span class="small fw-bold text-warning">
-                        Onaylamak için tıkla <i class="bi bi-arrow-right"></i>
-                    </span>
-                </div>
-            </a>
-        </div>
-    </div>
-    
-    <!-- Hidden link for JS copy -->
-    <span id="shareLink" style="display:none;">@eventUrl</span>
 }
 else
 {
-    <div class="text-center py-5">
-        <div class="mb-4">
-            <i class="bi bi-stars text-primary" style="font-size: 4rem;"></i>
+    var limitClass = Model.UploadLimit == null ? "" : Model.UsagePercent >= 100 ? "full" : Model.UsagePercent >= 80 ? "warn" : "";
+    var brandingVisible = PlanConfig.CanUseCustomBranding(evt.PlanType);
+
+    @* ---------------- Başlık ---------------- *@
+    <div class="kw-card kw-hero mb-4">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="kw-chip"><i class="bi bi-calendar-heart" aria-hidden="true"></i> @EventTypes.DisplayName(evt.EventType)</span>
+            <span class="kw-chip @Model.StatusColor">@Model.StatusText</span>
+            <span class="kw-chip secondary"><i class="bi @(Model.IsPaid ? "bi-gem" : "bi-tag")" aria-hidden="true"></i> @Model.PlanName plan</span>
         </div>
-        <h3 class="fw-bold">Henüz aktif bir etkinliğin yok.</h3>
-        <p class="text-muted">Hemen yeni bir düğün etkinliği oluştur ve misafirlerinle paylaşmaya başla!</p>
-        <a asp-action="CreateEvent" class="btn btn-primary btn-lg rounded-pill px-5 mt-3 shadow-sm">
-            <i class="bi bi-plus-lg me-2"></i> Yeni Etkinlik Oluştur
-        </a>
+        <div class="d-flex align-items-center gap-3 mt-2">
+            @if (brandingVisible && !string.IsNullOrEmpty(evt.LogoUrl))
+            {
+                <img src="@evt.LogoUrl" alt="@(evt.SalonName ?? "Salon") logosu" style="height:56px;max-width:140px;object-fit:contain" />
+            }
+            <div class="min-w-0">
+                <h2>@evt.CoupleName</h2>
+                <div class="text-muted">
+                    <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>@evt.EventDate.ToString("d MMMM yyyy, dddd", tr)
+                    @if (!string.IsNullOrWhiteSpace(evt.SalonName))
+                    {
+                        <span class="ms-2"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>@evt.SalonName</span>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="kw-actions mt-3">
+            <a href="@Model.GuestUrl" target="_blank" rel="noopener" class="kw-btn kw-btn-primary kw-btn-sm"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Misafir sayfasını aç</a>
+            <a href="@Model.SlideshowUrl" target="_blank" rel="noopener" class="kw-btn kw-btn-outline kw-btn-sm"><i class="bi bi-display" aria-hidden="true"></i> Slayt gösterisini aç</a>
+            <a asp-action="EditEvent" asp-route-id="@evt.Id" class="kw-btn kw-btn-outline kw-btn-sm"><i class="bi bi-sliders" aria-hidden="true"></i> Ayarlar</a>
+        </div>
     </div>
+
+    @if (Model.StorageExpired)
+    {
+        <div class="alert alert-danger d-flex gap-2 align-items-start" role="alert">
+            <i class="bi bi-hourglass-bottom fs-5" aria-hidden="true"></i>
+            <div>
+                <strong>Saklama süresi doldu (@Model.StorageEndDate.ToString("d MMMM yyyy", tr)).</strong>
+                Misafirler albümü ve slayt gösterisini artık göremiyor. Anılarını kaybetmemek için <a asp-action="DownloadAllPhotos" asp-route-id="@evt.Id">albümü ZIP olarak indir</a>@(Model.IsPaid ? "." : " veya Pro'ya geçerek süreyi uzat.")
+            </div>
+        </div>
+    }
+    else if (Model.UploadExpired)
+    {
+        <div class="alert alert-warning d-flex gap-2 align-items-start" role="alert">
+            <i class="bi bi-lock fs-5" aria-hidden="true"></i>
+            <div>
+                <strong>Yükleme süresi @Model.UploadDeadline.ToString("d MMMM yyyy", tr) tarihinde sona erdi.</strong>
+                Misafirler yeni içerik yükleyemez; albüm @Model.StorageEndDate.ToString("d MMMM yyyy", tr) tarihine kadar görüntülenebilir.
+            </div>
+        </div>
+    }
+    else if (Model.UploadLimit != null && Model.TotalUploads >= Model.UploadLimit)
+    {
+        <div class="alert alert-warning d-flex gap-2 align-items-start" role="alert">
+            <i class="bi bi-exclamation-triangle fs-5" aria-hidden="true"></i>
+            <div><strong>Yükleme limitine ulaşıldı.</strong> Misafirler yeni içerik yükleyemiyor. <a href="/Payment/Checkout?plan=Pro&amp;eventId=@evt.Id">Pro'ya geçerek</a> sınırsız yüklemeye açabilirsin.</div>
+        </div>
+    }
+
+    @* ---------------- İstatistikler ---------------- *@
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-3">
+            <a class="kw-card kw-stat" asp-action="Album" asp-route-id="@evt.Id">
+                <div class="kw-stat-top">Yayında <span class="kw-stat-icon" style="background:rgba(var(--kw-primary-rgb),.1);color:var(--kw-primary)"><i class="bi bi-images" aria-hidden="true"></i></span></div>
+                <div class="kw-stat-value">@Model.ApprovedCount</div>
+                <div class="kw-stat-foot">@Model.PhotoCount fotoğraf · @Model.MessageCount mesaj</div>
+            </a>
+        </div>
+        <div class="col-6 col-xl-3">
+            <a class="kw-card kw-stat" asp-action="Moderation" asp-route-id="@evt.Id">
+                <div class="kw-stat-top">Onay bekleyen <span class="kw-stat-icon" style="background:rgba(245,158,11,.14);color:#b45309"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span></div>
+                <div class="kw-stat-value" data-kw-pending>@Model.PendingCount</div>
+                <div class="kw-stat-foot">@(evt.RequireModeration ? "İncelemek için tıkla" : "Otomatik onay açık")</div>
+            </a>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="kw-card kw-stat">
+                <div class="kw-stat-top">Bugün <span class="kw-stat-icon" style="background:rgba(25,135,84,.1);color:#146c43"><i class="bi bi-lightning-charge" aria-hidden="true"></i></span></div>
+                <div class="kw-stat-value">@Model.TodayCount</div>
+                <div class="kw-stat-foot">bugün yüklenen içerik</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="kw-card kw-stat">
+                <div class="kw-stat-top">Misafir <span class="kw-stat-icon" style="background:rgba(13,110,253,.1);color:#0a58ca"><i class="bi bi-people" aria-hidden="true"></i></span></div>
+                <div class="kw-stat-value">@Model.GuestCount</div>
+                <div class="kw-stat-foot">paylaşım yapan kişi</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        @* ---------------- Paylaşım ---------------- *@
+        <div class="col-lg-7">
+            <section class="kw-card kw-card-pad h-100" aria-labelledby="share-title">
+                <h3 class="kw-section-title" id="share-title"><i class="bi bi-qr-code" aria-hidden="true"></i> Misafirlerle paylaş</h3>
+                <div class="d-flex flex-column flex-sm-row gap-4 align-items-sm-start">
+                    <div class="text-center flex-shrink-0">
+                        <div class="kw-qr-box">
+                            <img src="@Url.Action("QrImage", new { id = evt.Id })" alt="@evt.CoupleName misafir sayfası QR kodu" width="168" height="168" />
+                        </div>
+                        <div class="d-grid gap-2 mt-2">
+                            <a class="kw-btn kw-btn-primary kw-btn-sm" asp-action="DownloadQRCode" asp-route-id="@evt.Id"><i class="bi bi-printer" aria-hidden="true"></i> QR kartını indir</a>
+                            <a class="kw-btn kw-btn-outline kw-btn-sm" href="@Url.Action("QrImage", new { id = evt.Id, download = true })"><i class="bi bi-download" aria-hidden="true"></i> Sadece QR (PNG)</a>
+                        </div>
+                    </div>
+                    <div class="flex-grow-1 min-w-0">
+                        <label for="guestLink" class="form-label">Misafir linki</label>
+                        <div class="input-group mb-2">
+                            <input id="guestLink" type="text" class="form-control kw-link-input" value="@Model.GuestUrl" readonly />
+                            <button type="button" class="btn btn-outline-primary" data-copy="@Model.GuestUrl" data-copy-msg="Misafir linki kopyalandı." aria-label="Misafir linkini kopyala"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
+                        </div>
+                        <div class="kw-actions mb-4">
+                            <button type="button" class="kw-btn kw-btn-outline kw-btn-sm" data-share="@Model.GuestUrl" data-share-title="@evt.CoupleName — anılarınızı paylaşın"><i class="bi bi-share" aria-hidden="true"></i> Paylaş</button>
+                            <a class="kw-btn kw-btn-outline kw-btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text=@Uri.EscapeDataString($"{evt.CoupleName} — fotoğraf ve anılarınızı bizimle paylaşın: {Model.GuestUrl}")"><i class="bi bi-whatsapp" aria-hidden="true"></i> WhatsApp</a>
+                        </div>
+
+                        <label for="slideLink" class="form-label">Dev ekran (slayt gösterisi) linki</label>
+                        <div class="input-group mb-2">
+                            <input id="slideLink" type="text" class="form-control kw-link-input" value="@Model.SlideshowUrl" readonly />
+                            <button type="button" class="btn btn-outline-primary" data-copy="@Model.SlideshowUrl" data-copy-msg="Slayt gösterisi linki kopyalandı." aria-label="Slayt gösterisi linkini kopyala"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
+                        </div>
+                        <p class="small text-muted mb-2">Salondaki projeksiyon veya TV'nin tarayıcısında açın; onayladığınız fotoğraflar ekrana canlı düşer.</p>
+                        <a href="@Model.SlideshowUrl" target="_blank" rel="noopener" class="kw-btn kw-btn-primary kw-btn-sm"><i class="bi bi-display" aria-hidden="true"></i> Slayt gösterisini aç</a>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div class="col-lg-5 d-flex flex-column gap-4">
+            @* ---------------- Moderasyon kısayolu ---------------- *@
+            <section class="kw-card kw-card-pad" aria-labelledby="mod-title">
+                <h3 class="kw-section-title" id="mod-title"><i class="bi bi-shield-check" aria-hidden="true"></i> Moderasyon</h3>
+                <p class="mb-3">
+                    <span class="fs-3 fw-bold" data-kw-pending>@Model.PendingCount</span>
+                    <span class="text-muted">içerik onayını bekliyor</span>
+                </p>
+                <p class="small text-muted">
+                    @if (evt.RequireModeration)
+                    {
+                        <text><i class="bi bi-eye me-1" aria-hidden="true"></i>Manuel onay açık: içerikler sen onaylayınca yayınlanır.</text>
+                    }
+                    else
+                    {
+                        <text><i class="bi bi-lightning me-1" aria-hidden="true"></i>Otomatik onay açık: yüklemeler anında yayınlanır.</text>
+                    }
+                    <a asp-action="EditEvent" asp-route-id="@evt.Id">Değiştir</a>
+                </p>
+                <a asp-action="Moderation" asp-route-id="@evt.Id" class="kw-btn kw-btn-primary kw-btn-sm"><i class="bi bi-check2-square" aria-hidden="true"></i> Moderasyona git</a>
+            </section>
+
+            @* ---------------- Plan ---------------- *@
+            <section class="kw-card kw-card-pad" aria-labelledby="plan-title">
+                <h3 class="kw-section-title" id="plan-title"><i class="bi bi-gem" aria-hidden="true"></i> @Model.PlanName plan</h3>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span class="text-muted">Yükleme kullanımı</span>
+                        <span class="fw-semibold">@Model.TotalUploads / @(Model.UploadLimit?.ToString() ?? "Sınırsız")</span>
+                    </div>
+                    @if (Model.UploadLimit != null)
+                    {
+                        <div class="progress kw-progress @limitClass" role="progressbar" aria-label="Yükleme kullanımı" aria-valuenow="@Model.UsagePercent" aria-valuemin="0" aria-valuemax="100">
+                            <div class="progress-bar" style="width:@(Model.UsagePercent)%"></div>
+                        </div>
+                    }
+                </div>
+                <div class="kw-kv"><span>Yükleme son günü</span><span class="fw-semibold">@Model.UploadDeadline.ToString("d MMMM yyyy", tr)</span></div>
+                <div class="kw-kv"><span>Albüm saklama sonu</span><span class="fw-semibold">@Model.StorageEndDate.ToString("d MMMM yyyy", tr)</span></div>
+                <div class="kw-kv"><span>Salon markalama</span><span class="fw-semibold">@(brandingVisible ? "Açık" : "Salon Business planında")</span></div>
+                @if (!Model.IsPaid)
+                {
+                    <a href="/Payment/Checkout?plan=Pro&amp;eventId=@evt.Id" class="kw-btn kw-btn-primary kw-btn-sm mt-3 w-100"><i class="bi bi-stars" aria-hidden="true"></i> Pro'ya yükselt</a>
+                }
+            </section>
+        </div>
+    </div>
+
+    @* ---------------- Son paylaşımlar ---------------- *@
+    <section class="kw-card kw-card-pad mt-4" aria-labelledby="recent-title">
+        <div class="d-flex justify-content-between align-items-center mb-3 gap-2 flex-wrap">
+            <h3 class="kw-section-title mb-0" id="recent-title"><i class="bi bi-clock-history" aria-hidden="true"></i> Son yayınlananlar</h3>
+            @if (Model.RecentItems.Count > 0)
+            {
+                <div class="kw-actions">
+                    <a asp-action="Album" asp-route-id="@evt.Id" class="kw-btn kw-btn-outline kw-btn-sm">Albümün tamamı</a>
+                    <a asp-action="DownloadAllPhotos" asp-route-id="@evt.Id" class="kw-btn kw-btn-outline kw-btn-sm"><i class="bi bi-file-earmark-zip" aria-hidden="true"></i> ZIP indir</a>
+                </div>
+            }
+        </div>
+        @if (Model.RecentItems.Count == 0)
+        {
+            <div class="kw-empty py-4">
+                <i class="bi bi-camera" aria-hidden="true"></i>
+                <p class="mb-1 fw-semibold">Henüz yayınlanan bir anı yok.</p>
+                <p class="small mb-0">QR kartını yazdırıp masalara koy veya linki misafirlerinle paylaş; onayladıkların burada görünecek.</p>
+            </div>
+        }
+        else
+        {
+            <div class="kw-recent">
+                @foreach (var item in Model.RecentItems)
+                {
+                    var who = string.IsNullOrWhiteSpace(item.GuestName) ? "Misafir" : item.GuestName;
+                    <a class="kw-recent-item" asp-action="Album" asp-route-id="@evt.Id" title="@who · @item.UploadedAt.ToString("HH:mm", tr)">
+                        @if (!string.IsNullOrEmpty(item.DisplayThumb))
+                        {
+                            <img src="@item.DisplayThumb" alt="@who tarafından paylaşılan fotoğraf" loading="lazy" />
+                        }
+                        else
+                        {
+                            <span class="kw-recent-msg"><i class="bi bi-chat-quote me-1" aria-hidden="true"></i>@item.Message</span>
+                        }
+                    </a>
+                }
+            </div>
+        }
+    </section>
 }
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
-<script>
-    function copyLink() {
-        var copyText = document.getElementById("shareLink").innerText;
-        navigator.clipboard.writeText(copyText).then(function() {
-            alert("Link panoya kopyalandı! Misafirlerinle hemen paylaşabilirsin.");
+@section Scripts {
+    <script>
+        document.querySelectorAll('[data-copy]').forEach(function (btn) {
+            btn.addEventListener('click', function () { kwCopy(btn.getAttribute('data-copy'), btn.getAttribute('data-copy-msg')); });
         });
-    }
-
-    @if (latestEvent != null)
-    {
-        <text>
-        (function() {
-            var connection = new signalR.HubConnectionBuilder().withUrl("/adminHub").build();
-            connection.on("NewPendingItems", function(count) {
-                var el = document.getElementById("pending-count");
-                if (el) el.textContent = count;
-            });
-            connection.start().then(function() {
-                connection.invoke("JoinEventGroup", "@latestEvent.Id").catch(function() {});
-            }).catch(function() {});
-        })();
-        </text>
-    }
-</script>
+        document.querySelectorAll('[data-share]').forEach(function (btn) {
+            btn.addEventListener('click', function () { kwShare(btn.getAttribute('data-share'), btn.getAttribute('data-share-title')); });
+        });
+        document.querySelectorAll('.kw-link-input').forEach(function (input) {
+            input.addEventListener('focus', function () { input.select(); });
+        });
+    </script>
+}

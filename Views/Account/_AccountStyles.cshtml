@@ -1,0 +1,65 @@
+@* Hesap formlarında ortak kullanılan bileşenler (şifre göster/gizle, şifre kuralları, Google butonu).
+   Hem _AuthLayout hem de panel yerleşimindeki Ayarlar sayfası tarafından yüklenir. *@
+<style>
+    .kw-field-label { font-weight: 600; font-size: 0.9rem; color: var(--kw-text, #2d2b3a); margin-bottom: 0.35rem; }
+    .kw-input {
+        border-radius: 12px;
+        padding: 0.7rem 0.95rem;
+        border: 1px solid var(--kw-border, #e7e5f0);
+        background-color: #fbfaff;
+        font-size: 1rem; /* 16px: iOS'ta odaklanınca yakınlaştırmayı önler */
+    }
+    .kw-input:focus { background-color: #fff; }
+    .kw-input.input-validation-error { border-color: var(--kw-danger, #dc3545); }
+
+    .kw-pw { position: relative; }
+    .kw-pw .kw-input { padding-right: 3rem; }
+    .kw-pw-toggle {
+        position: absolute;
+        top: 50%;
+        right: 0.4rem;
+        transform: translateY(-50%);
+        width: 2.4rem;
+        height: 2.4rem;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        color: var(--kw-muted, #6b6880);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.1rem;
+    }
+    .kw-pw-toggle:hover { color: var(--kw-primary, #764ba2); background: rgba(118, 75, 162, 0.08); }
+
+    .kw-pw-rules { list-style: none; padding: 0; margin: 0.5rem 0 0; display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; font-size: 0.82rem; color: var(--kw-muted, #6b6880); }
+    .kw-pw-rules li { display: inline-flex; align-items: center; gap: 0.3rem; }
+    .kw-pw-rules li .bi { font-size: 0.85rem; }
+    .kw-pw-rules li.ok { color: var(--kw-success, #198754); }
+
+    .kw-field-error { display: block; color: var(--kw-danger, #dc3545); font-size: 0.85rem; margin-top: 0.3rem; }
+    .kw-field-error:empty { display: none; }
+
+    .kw-alert-list ul { margin: 0; padding-left: 1.1rem; }
+    .kw-alert-list.validation-summary-valid { display: none; }
+
+    .kw-btn-google {
+        width: 100%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.65rem;
+        padding: 0.7rem 1rem;
+        border-radius: 999px;
+        border: 1px solid #dadce0;
+        background: #fff;
+        color: #3c4043;
+        font-weight: 600;
+        transition: background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .kw-btn-google:hover { background: #f8f9fa; box-shadow: var(--kw-shadow-sm, 0 2px 8px rgba(31, 29, 43, 0.06)); }
+    .kw-btn-google svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+    .kw-divider { display: flex; align-items: center; gap: 0.75rem; color: var(--kw-muted, #6b6880); font-size: 0.85rem; margin: 1.25rem 0; }
+    .kw-divider::before, .kw-divider::after { content: ""; flex: 1; height: 1px; background: var(--kw-border, #e7e5f0); }
+</style>

@@ -1,0 +1,61 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
+    Layout = "~/Views/Shared/_LegalLayout.cshtml";
+    ViewData["Title"] = "İletişim";
+    ViewData["Description"] = "KarWed destek, KVKK başvurusu, içerik bildirimi ve salon/kurumsal iş birlikleri için iletişim bilgileri.";
+    ViewData["Lead"] = "Sorularınız, önerileriniz ve talepleriniz için bize e-posta ile ulaşabilirsiniz.";
+    var supportEmail = Configuration["App:SupportEmail"] ?? "destek@karwed.com";
+    string Mail(string subject) => $"mailto:{supportEmail}?subject={Uri.EscapeDataString(subject)}";
+}
+
+<div class="kw-card p-4 mb-4 d-flex flex-column flex-sm-row align-items-sm-center gap-3">
+    <span class="d-inline-flex align-items-center justify-content-center rounded-3 text-white flex-shrink-0"
+          style="width:56px;height:56px;background:var(--kw-gradient);font-size:1.5rem;" aria-hidden="true">
+        <i class="bi bi-envelope-heart"></i>
+    </span>
+    <div class="flex-grow-1">
+        <p class="mb-1 fw-bold">E-posta</p>
+        <a class="fs-5 fw-semibold text-break" href="mailto:@supportEmail">@supportEmail</a>
+    </div>
+    <a class="kw-btn kw-btn-primary" href="mailto:@supportEmail"><i class="bi bi-send" aria-hidden="true"></i> E-posta gönder</a>
+</div>
+
+<h2>Hangi konuda yazmak istersiniz?</h2>
+<div class="row g-3 mt-1">
+    <div class="col-md-6">
+        <a class="kw-card p-3 d-block h-100 text-decoration-none" href="@Mail("Destek Talebi")">
+            <span class="fw-bold d-block mb-1" style="color: var(--kw-dark);"><i class="bi bi-life-preserver me-2 text-primary" aria-hidden="true"></i>Destek</span>
+            <span class="small" style="color: var(--kw-muted);">Hesap, etkinlik kurulumu, QR kod veya albümle ilgili sorular.</span>
+        </a>
+    </div>
+    <div class="col-md-6">
+        <a class="kw-card p-3 d-block h-100 text-decoration-none" href="@Mail("Satış / Salon Business")">
+            <span class="fw-bold d-block mb-1" style="color: var(--kw-dark);"><i class="bi bi-shop me-2 text-primary" aria-hidden="true"></i>Satış ve salon iş birlikleri</span>
+            <span class="small" style="color: var(--kw-muted);">Salon Business, çoklu etkinlik ve kurumsal talepler.</span>
+        </a>
+    </div>
+    <div class="col-md-6">
+        <a class="kw-card p-3 d-block h-100 text-decoration-none" href="@Mail("KVKK Başvurusu")">
+            <span class="fw-bold d-block mb-1" style="color: var(--kw-dark);"><i class="bi bi-shield-lock me-2 text-primary" aria-hidden="true"></i>KVKK başvurusu</span>
+            <span class="small" style="color: var(--kw-muted);">Kişisel verilerinize ilişkin bilgi, düzeltme veya silme talepleri.</span>
+        </a>
+    </div>
+    <div class="col-md-6">
+        <a class="kw-card p-3 d-block h-100 text-decoration-none" href="@Mail("İçerik Bildirimi")">
+            <span class="fw-bold d-block mb-1" style="color: var(--kw-dark);"><i class="bi bi-flag me-2 text-primary" aria-hidden="true"></i>İçerik bildirimi</span>
+            <span class="small" style="color: var(--kw-muted);">Bir albümde uygunsuz bulduğunuz veya kaldırılmasını istediğiniz içerik.</span>
+        </a>
+    </div>
+</div>
+
+<h2>Misafirseniz</h2>
+<p>
+    Paylaştığınız bir fotoğrafın veya mesajın kaldırılmasını istiyorsanız önce etkinlik sahibine ulaşmanızı öneririz; albümde neyin
+    yayınlanacağına etkinlik sahibi karar verir. Ulaşamazsanız albüm linkini ve ilgili içeriği belirterek bize yazın.
+</p>
+
+<h2>Sık sorulanlar</h2>
+<p class="mb-0">
+    Yanıtını aradığınız soru <a href="/#sss">Sık Sorulan Sorular</a> bölümünde olabilir. Kişisel verileriniz hakkında bilgi için
+    <a asp-controller="Home" asp-action="Privacy">Gizlilik Politikası ve KVKK Aydınlatma Metni</a>'ni inceleyebilirsiniz.
+</p>

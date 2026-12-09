@@ -1,71 +1,193 @@
-@model dugunsalonu.Models.WeddingEvent
+@model EditEventViewModel
+@inject IFileService FileService
 @{
-    ViewData["Title"] = "Etkinliği Düzenle";
-    Layout = "~/Views/Shared/_DashboardLayout.cshtml";
+    ViewData["Title"] = "Etkinlik Ayarları";
+    ViewData["DateLocked"] = !Model.CanChangeDate;
+    ViewData["DateLockReason"] = Model.DateLockReason;
+    var maxMb = FileService.MaxFileSizeBytes / (1024 * 1024);
 }
 
-<div class="container mt-4">
-    <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card shadow">
-                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-                    <h4 class="mb-0">Etkinlik Ayarları</h4>
+@section Styles {
+    <partial name="_EventFormStyles" />
+    <style>
+        .kw-danger-zone { border-color: rgba(220,53,69,.35); }
+        .kw-danger-zone h3 { color: #b02a37; }
+    </style>
+}
+
+<div class="kw-page-head">
+    <div>
+        <h2>Etkinlik ayarları</h2>
+        <p class="kw-sub">@Model.CoupleName · @PlanConfig.DisplayName(Model.PlanType) plan</p>
+    </div>
+    <div class="kw-actions">
+        <a href="@Model.GuestUrl" target="_blank" rel="noopener" class="kw-btn kw-btn-outline kw-btn-sm"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Misafir sayfasını önizle</a>
+    </div>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-xl-9">
+        <form asp-action="EditEvent" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" data-kw-form novalidate>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <section class="kw-card kw-form-section">
+                <h3><i class="bi bi-calendar-heart" aria-hidden="true"></i> Etkinlik bilgileri</h3>
+                <p class="kw-section-desc">Misafirlerin gördüğü başlık, tarih ve tema rengi.</p>
+                <partial name="_EventFormFields" model="Model" />
+            </section>
+
+            <section class="kw-card kw-form-section">
+                <h3><i class="bi bi-people" aria-hidden="true"></i> Misafir deneyimi</h3>
+                <p class="kw-section-desc">Misafirlerin neler paylaşabileceğini ve paylaşımların ne zaman yayınlanacağını belirle.</p>
+
+                <div class="form-check form-switch mb-1">
+                    <input asp-for="RequireModeration" class="form-check-input" type="checkbox" role="switch" aria-describedby="moderationHelp" />
+                    <label asp-for="RequireModeration" class="form-check-label"></label>
                 </div>
-                <div class="card-body">
-                    <form asp-action="EditEvent" enctype="multipart/form-data">
-                        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-                        <input type="hidden" asp-for="Id" />
-                        
-                        <div class="mb-3">
-                            <label asp-for="CoupleName" class="form-label"></label>
-                            <input asp-for="CoupleName" class="form-control" />
-                            <span asp-validation-for="CoupleName" class="text-danger"></span>
-                        </div>
+                <p class="form-text mb-3" id="moderationHelp">
+                    <strong>Açık:</strong> fotoğraf ve mesajlar sen Moderasyon sayfasında onaylayınca albüme ve dev ekrana düşer (önerilen).
+                    <strong>Kapalı (otomatik onay):</strong> yüklemeler anında yayınlanır; uygunsuz içerikleri sonradan Albüm'den silebilirsin.
+                    @if (Model.PendingCount > 0)
+                    {
+                        <span class="d-block mt-1">Şu an onay bekleyen <strong>@Model.PendingCount</strong> içerik var; otomatik onaya geçmek onları yayınlamaz.</span>
+                    }
+                </p>
 
-                        <div class="mb-3">
-                            <label asp-for="EventDate" class="form-label"></label>
-                            <input asp-for="EventDate" type="date" class="form-control" />
-                            <span asp-validation-for="EventDate" class="text-danger"></span>
-                        </div>
+                <div class="form-check form-switch mb-1">
+                    <input asp-for="AllowMessages" class="form-check-input" type="checkbox" role="switch" aria-describedby="messagesHelp" />
+                    <label asp-for="AllowMessages" class="form-check-label"></label>
+                </div>
+                <p class="form-text mb-0" id="messagesHelp">Kapalıysa misafirler yalnızca fotoğraf yükleyebilir, fotoğrafsız yazılı mesaj bırakamaz.</p>
+            </section>
 
-                        <div class="mb-3">
-                            <label asp-for="ThemeColor" class="form-label">Tema Rengi</label>
-                            <input asp-for="ThemeColor" type="color" class="form-control form-control-color" title="Tema rengi seçin">
-                        </div>
-
-                        <hr class="my-4">
-                        <h5 class="mb-3 text-muted">Salon Ayarları (B2B / White Label)</h5>
-
-                        <div class="mb-3">
-                            <label asp-for="SalonName" class="form-label">Salon Adı</label>
-                            <input asp-for="SalonName" class="form-control" placeholder="Örn: Grand Hotel Balo Salonu" />
-                            <span asp-validation-for="SalonName" class="text-danger"></span>
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label">Salon Logosu</label>
-                            @if (!string.IsNullOrEmpty(Model.LogoUrl))
+            <section class="kw-card kw-form-section">
+                <h3><i class="bi bi-building" aria-hidden="true"></i> Salon markalama</h3>
+                <p class="kw-section-desc">
+                    @if (Model.CanUseBranding)
+                    {
+                        <text>Salon adı ve logosu misafir sayfasında, slayt gösterisinde ve QR kartında gösterilir.</text>
+                    }
+                    else
+                    {
+                        <text><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Salon adı ve logosu yalnızca <strong>Salon Business</strong> planında misafirlere gösterilir. Bilgileri şimdiden kaydedebilirsin.</text>
+                    }
+                </p>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="SalonName" class="form-label"></label>
+                        <input asp-for="SalonName" class="form-control" placeholder="Örn: Grand Hotel Balo Salonu" maxlength="150" />
+                        <span asp-validation-for="SalonName" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="LogoFile" class="form-label">@(string.IsNullOrEmpty(Model.ExistingLogoUrl) ? "Logo yükle" : "Logoyu değiştir")</label>
+                        <input asp-for="LogoFile" type="file" class="form-control" accept="image/png,image/jpeg,image/webp" data-kw-logo-input aria-describedby="logoHelp" />
+                        <div class="form-text" id="logoHelp">PNG, JPG veya WEBP · en fazla @maxMb MB.</div>
+                        <span asp-validation-for="LogoFile" class="text-danger small"></span>
+                        <div class="d-flex align-items-center gap-3 mt-2 flex-wrap">
+                            <div class="kw-logo-preview" data-kw-logo-preview hidden="@string.IsNullOrEmpty(Model.ExistingLogoUrl)">
+                                @if (!string.IsNullOrEmpty(Model.ExistingLogoUrl))
+                                {
+                                    <img src="@Model.ExistingLogoUrl" alt="Mevcut logo" />
+                                }
+                            </div>
+                            @if (!string.IsNullOrEmpty(Model.ExistingLogoUrl))
                             {
-                                <div class="mb-2 p-2 border rounded bg-light" style="max-width: 200px;">
-                                    <div class="small text-muted mb-1">Mevcut Logo:</div>
-                                    <img src="@Model.LogoUrl" alt="Mevcut Logo" style="max-height: 50px; display: block;" />
+                                <div class="form-check">
+                                    <input asp-for="RemoveLogo" class="form-check-input" type="checkbox" />
+                                    <label asp-for="RemoveLogo" class="form-check-label"></label>
                                 </div>
                             }
-                            <input type="file" name="logoFile" class="form-control" accept=".jpg,.jpeg,.png" />
-                            <div class="form-text">Yeni bir dosya seçerek mevcut logoyu değiştirebilirsiniz (veya boş bırakın).</div>
                         </div>
-
-                        <div class="d-flex justify-content-between mt-4">
-                            <a asp-action="Index" class="btn btn-outline-secondary">İptal</a>
-                            <button type="submit" class="btn btn-primary px-4">Kaydet</button>
-                        </div>
-                    </form>
+                    </div>
                 </div>
+            </section>
+
+            <section class="kw-card kw-form-section">
+                <h3><i class="bi bi-link-45deg" aria-hidden="true"></i> Misafir linki</h3>
+                <p class="kw-section-desc">Basılı QR kartlar bozulmasın diye bu link etkinlik adı değişse de sabit kalır.</p>
+                <div class="input-group">
+                    <input type="text" class="form-control" value="@Model.GuestUrl" readonly aria-label="Misafir linki" />
+                    <button type="button" class="btn btn-outline-primary" data-copy="@Model.GuestUrl" aria-label="Misafir linkini kopyala"><i class="bi bi-clipboard" aria-hidden="true"></i> Kopyala</button>
+                </div>
+            </section>
+
+            <div class="kw-savebar">
+                <a asp-action="Index" asp-route-id="@Model.Id" class="kw-btn kw-btn-outline">Vazgeç</a>
+                <button type="submit" class="kw-btn kw-btn-primary" data-kw-submit="Kaydediliyor…">
+                    <i class="bi bi-check2" aria-hidden="true"></i> Değişiklikleri kaydet
+                </button>
             </div>
-        </div>
+        </form>
+
+        <section class="kw-card kw-form-section kw-danger-zone mt-4" aria-labelledby="danger-title">
+            <h3 id="danger-title"><i class="bi bi-exclamation-octagon" aria-hidden="true"></i> Tehlikeli bölge</h3>
+            <p class="kw-section-desc mb-3">
+                Etkinliği silmek; tüm fotoğrafları, mesajları ve QR linkini kalıcı olarak kaldırır. Basılı QR kartlar çalışmaz hâle gelir.
+                @if (Model.TotalUploads > 0)
+                {
+                    <span>Silmeden önce <a asp-action="DownloadAllPhotos" asp-route-id="@Model.Id">albümü ZIP olarak indirmeni</a> öneririz.</span>
+                }
+            </p>
+            <button type="button" class="kw-btn kw-btn-danger kw-btn-sm" data-bs-toggle="modal" data-bs-target="#deleteEventModal">
+                <i class="bi bi-trash" aria-hidden="true"></i> Etkinliği sil
+            </button>
+        </section>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteEventModal" tabindex="-1" aria-labelledby="deleteEventTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" asp-action="DeleteEvent" asp-route-id="@Model.Id" method="post" style="border-radius: var(--kw-radius); border: 0;">
+            <div class="modal-header border-0 pb-1">
+                <h2 class="modal-title h5 fw-bold" id="deleteEventTitle">Etkinliği kalıcı olarak sil</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <div class="modal-body pt-1">
+                <p class="text-muted">
+                    <strong>@Model.TotalUploads</strong> içerik ve tüm dosyalar silinecek. Bu işlem <strong>geri alınamaz</strong>.
+                    @if (PlanConfig.IsPaid(Model.PlanType) && Model.TotalUploads == 0)
+                    {
+                        <span class="d-block mt-2">Bu etkinlik henüz hiç yükleme almadığı için @PlanConfig.DisplayName(Model.PlanType) planın bir sonraki etkinliğine aktarılır.</span>
+                    }
+                </p>
+                <label for="confirmName" class="form-label">Onaylamak için etkinlik adını yaz: <strong>@Model.CoupleName</strong></label>
+                <input id="confirmName" name="confirmName" class="form-control" autocomplete="off" data-expected="@Model.CoupleName" />
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="kw-btn kw-btn-outline kw-btn-sm" data-bs-dismiss="modal">Vazgeç</button>
+                <button type="submit" class="kw-btn kw-btn-danger kw-btn-sm" id="confirmDeleteBtn" disabled>Kalıcı olarak sil</button>
+            </div>
+        </form>
     </div>
 </div>
 
 @section Scripts {
-    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    <partial name="_EventFormScripts" />
+    <script>
+        (function () {
+            document.querySelectorAll('[data-copy]').forEach(function (btn) {
+                btn.addEventListener('click', function () { kwCopy(btn.getAttribute('data-copy'), 'Misafir linki kopyalandı.'); });
+            });
+
+            var input = document.getElementById('confirmName');
+            var btn = document.getElementById('confirmDeleteBtn');
+            var expected = (input.getAttribute('data-expected') || '').trim().toLocaleLowerCase('tr-TR');
+            input.addEventListener('input', function () {
+                btn.disabled = input.value.trim().toLocaleLowerCase('tr-TR') !== expected;
+            });
+            var modal = document.getElementById('deleteEventModal');
+            modal.addEventListener('shown.bs.modal', function () { input.focus(); });
+            modal.addEventListener('hidden.bs.modal', function () { input.value = ''; btn.disabled = true; });
+            modal.querySelector('form').addEventListener('submit', function () {
+                btn.disabled = true;
+                btn.textContent = 'Siliniyor…';
+            });
+
+            var removeLogo = document.querySelector('input[name="RemoveLogo"][type="checkbox"]');
+            var preview = document.querySelector('[data-kw-logo-preview]');
+            if (removeLogo && preview) {
+                removeLogo.addEventListener('change', function () { preview.style.opacity = removeLogo.checked ? '.35' : '1'; });
+            }
+        })();
+    </script>
 }

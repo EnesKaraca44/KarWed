@@ -1,245 +1,571 @@
-@model IEnumerable<dynamic>
+@model dugunsalonu.ViewModels.SlideshowViewModel
+@using dugunsalonu.ViewModels
 @{
-    Layout = null; // Kendi layout'u olacak
-    var weddingEvent = ViewBag.Event as dugunsalonu.Models.WeddingEvent;
+    Layout = null;
+    var ev = Model.Event;
+    var primary = GuestTheme.Primary(ev.ThemeColor);
+    var onPrimary = GuestTheme.OnPrimary(primary);
+    var rgb = GuestTheme.RgbTriplet(primary);
+    var customBranding = PlanConfig.CanUseCustomBranding(ev.PlanType);
+    var logoUrl = customBranding && !string.IsNullOrWhiteSpace(ev.LogoUrl) && ev.LogoUrl.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase) ? ev.LogoUrl : null;
+    var salonName = customBranding && !string.IsNullOrWhiteSpace(ev.SalonName) ? ev.SalonName : null;
+    var clientConfig = new
+    {
+        slug = ev.Slug,
+        entriesUrl = $"/event/{Uri.EscapeDataString(ev.Slug)}/entries",
+        duration = Model.DurationSeconds,
+        expired = Model.IsStorageExpired,
+        uploadOpen = Model.UploadOpen
+    };
 }
-
 <!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@weddingEvent.CoupleName - Canlı Akış</title>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0c0a12" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>@ev.CoupleName · Canlı Slayt@(customBranding ? "" : " | KarWed")</title>
+    <link rel="icon" href="~/img/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/brand.css" asp-append-version="true" />
     <style>
+        :root {
+            --event-color: @primary;
+            --event-color-rgb: @rgb;
+            --event-on-color: @onPrimary;
+            --ss-serif: 'Playfair Display', Georgia, serif;
+            --ss-fade: 1.2s;
+            --ss-qr: clamp(120px, 17vmin, 230px);
+        }
+        html, body { height: 100%; }
         body {
-            background-color: #000;
-            color: #fff;
-            overflow: hidden;
-            font-family: 'Plus Jakarta Sans', sans-serif;
+            margin: 0; overflow: hidden; background: #0c0a12; color: #fff;
+            font-family: var(--kw-font);
+            -webkit-user-select: none; user-select: none;
         }
-        #slideshow-container {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+        body.is-idle, body.is-idle * { cursor: none !important; }
+
+        /* Slaytlar (iki öğe dönüşümlü kullanılır) */
+        .ss-slide { position: fixed; inset: 0; opacity: 0; transition: opacity var(--ss-fade) ease; overflow: hidden; }
+        .ss-slide.is-active { opacity: 1; z-index: 1; }
+        .ss-bg { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(36px) brightness(.45) saturate(1.2); }
+        .ss-photo { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
+        .ss-slide.is-active .ss-photo.kenburns { animation: ss-zoom var(--ss-zoom, 8s) ease-out both; }
+        @@keyframes ss-zoom { from { transform: scale(1); } to { transform: scale(1.045); } }
+        .ss-slide .ss-bg, .ss-slide .ss-photo, .ss-slide .ss-caption { display: none; }
+        .ss-slide.is-photo .ss-bg, .ss-slide.is-photo .ss-photo { display: block; }
+        .ss-slide.is-photo .ss-caption { display: flex; }
+
+        .ss-caption {
+            position: absolute; left: 3vmin; bottom: 3vmin;
+            max-width: calc(100% - var(--ss-qr) - 12vmin);
+            background: rgba(12, 10, 18, .58);
+            -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, .12);
+            border-radius: 2vmin; padding: 1.6vmin 2.4vmin;
+            flex-direction: column; gap: .5vmin;
         }
-        .slide {
-            position: absolute;
-            opacity: 0;
-            transition: opacity 1.5s ease-in-out;
-            max-width: 90vw;
-            max-height: 90vh;
-            text-align: center;
+        .ss-caption-name { font-weight: 700; font-size: clamp(16px, 2.6vmin, 34px); display: flex; align-items: center; gap: 1vmin; }
+        .ss-caption-name .bi { color: var(--event-color); }
+        .ss-caption-msg {
+            font-family: var(--ss-serif); font-style: italic; font-size: clamp(15px, 2.4vmin, 30px); line-height: 1.35; opacity: .95;
+            display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
         }
-        .slide.active {
-            opacity: 1;
+        .ss-new { font-family: var(--kw-font); font-style: normal; font-size: .62em; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; background: var(--event-color); color: var(--event-on-color); padding: .25em .7em; border-radius: 999px; }
+
+        /* Mesaj slaytı */
+        .ss-note { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; padding: 8vmin 12vmin; text-align: center;
+            background:
+                radial-gradient(70vmax 70vmax at 15% 10%, rgba(var(--event-color-rgb), .55), transparent 60%),
+                radial-gradient(60vmax 60vmax at 90% 90%, rgba(118, 75, 162, .45), transparent 60%),
+                #120f1c;
         }
-        .slide img {
-            max-height: 80vh;
-            max-width: 100%;
-            border-radius: 8px;
-            box-shadow: 0 0 50px rgba(0,0,0,0.8);
+        .ss-slide.is-note .ss-note { display: flex; }
+        .ss-note-inner { max-width: 1400px; }
+        .ss-note .bi-quote { font-size: 10vmin; color: var(--event-color); line-height: 1; display: block; margin-bottom: 1vmin; }
+        .ss-note-text { font-family: var(--ss-serif); font-style: italic; line-height: 1.3; white-space: pre-line; overflow-wrap: anywhere;
+            display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+        .ss-note-text.len-xs { font-size: 7.5vmin; -webkit-line-clamp: 4; }
+        .ss-note-text.len-s { font-size: 6vmin; -webkit-line-clamp: 5; }
+        .ss-note-text.len-m { font-size: 4.6vmin; -webkit-line-clamp: 7; }
+        .ss-note-text.len-l { font-size: 3.6vmin; -webkit-line-clamp: 10; }
+        .ss-note-text.len-xl { font-size: 2.9vmin; -webkit-line-clamp: 14; }
+        .ss-note-author { margin-top: 4vmin; font-weight: 700; font-size: 3.2vmin; display: inline-flex; align-items: center; gap: 1.5vmin; }
+
+        /* Üst bilgi */
+        .ss-brand { position: fixed; top: 3vmin; left: 3vmin; z-index: 5; display: flex; align-items: center; gap: 1.6vmin; text-shadow: 0 2px 12px rgba(0,0,0,.5); }
+        .ss-brand img { max-height: 7vmin; max-width: 22vmin; object-fit: contain; filter: drop-shadow(0 2px 10px rgba(0,0,0,.4)); }
+        .ss-couple { font-family: var(--ss-serif); font-style: italic; font-size: clamp(18px, 3.4vmin, 44px); font-weight: 600; line-height: 1.1; }
+        .ss-sub { font-size: clamp(11px, 1.5vmin, 18px); opacity: .75; font-weight: 600; letter-spacing: .04em; }
+
+        /* QR köşesi */
+        .ss-qr { position: fixed; right: 3vmin; bottom: 3vmin; z-index: 5; background: #fff; color: #1f1d2b; border-radius: 2vmin; padding: 1.2vmin; text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,.45); }
+        .ss-qr-code { width: var(--ss-qr); height: var(--ss-qr); }
+        .ss-qr-code svg, .ss-empty-qr svg { width: 100%; height: 100%; display: block; }
+        .ss-qr-label { font-weight: 800; font-size: clamp(12px, 1.7vmin, 22px); margin-top: .6vmin; display: flex; align-items: center; justify-content: center; gap: .6vmin; }
+        .ss-qr-label .bi { color: var(--event-color); }
+        body.is-empty .ss-qr, body.is-empty .ss-slide { display: none; }
+
+        /* Boş / süresi dolmuş durum */
+        .ss-empty { position: fixed; inset: 0; z-index: 4; display: none; align-items: center; justify-content: center; text-align: center; padding: 4vmin;
+            background:
+                radial-gradient(80vmax 80vmax at 20% 0%, rgba(var(--event-color-rgb), .45), transparent 60%),
+                radial-gradient(70vmax 70vmax at 100% 100%, rgba(102, 126, 234, .35), transparent 60%),
+                #0c0a12;
         }
-        .message-box {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            font-weight: 700;
-            font-size: 2.5rem;
-            margin-top: 20px;
-            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
-        }
-        .sender-name {
-            font-size: 1.2rem;
-            opacity: 0.8;
-            margin-top: 10px;
-            font-style: italic;
-        }
-        .qr-overlay {
-            position: fixed;
-            bottom: 30px;
-            right: 30px;
-            background: white;
-            padding: 10px;
-            border-radius: 10px;
-            color: black;
-            text-align: center;
-            z-index: 1000;
-            box-shadow: 0 0 20px rgba(255,255,255,0.2);
-        }
-        .qr-overlay img {
-            width: 100px;
-            height: 100px;
-        }
-        .brand-overlay {
-            position: fixed;
-            top: 30px;
-            left: 30px;
-            z-index: 1000;
-            background: rgba(255, 255, 255, 0.9);
-            padding: 10px 20px;
-            border-radius: 50px;
-            font-weight: 800;
-            color: #667eea;
-            font-size: 1.2rem;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
-        }
-        .brand-overlay img {
-            max-height: 40px;
-            vertical-align: middle;
-        }
-        .waiting-message {
-            font-family: 'Playfair Display', serif;
-            font-size: 3rem;
-            animation: pulse 2s infinite;
-        }
-        @@keyframes pulse {
-            0% { opacity: 0.5; }
-            50% { opacity: 1; }
-            100% { opacity: 0.5; }
-        }
+        body.is-empty .ss-empty { display: flex; }
+        .ss-empty-inner { display: flex; align-items: center; gap: 7vmin; flex-wrap: wrap; justify-content: center; }
+        .ss-empty-text { max-width: 60vmin; text-align: left; }
+        .ss-empty h1 { font-family: var(--ss-serif); font-style: italic; font-size: 7vmin; line-height: 1.1; margin: 0 0 2vmin; }
+        .ss-empty-lead { font-size: 4.2vmin; font-weight: 800; margin-bottom: 1.5vmin; }
+        .ss-empty p { font-size: 2.6vmin; opacity: .85; margin: 0; }
+        .ss-empty-qr { width: min(46vh, 60vw); height: min(46vh, 60vw); background: #fff; border-radius: 3vmin; padding: 2vmin; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+        @@media (max-aspect-ratio: 1/1) { .ss-empty-text { text-align: center; } }
+
+        /* Kontroller */
+        .ss-controls { position: fixed; top: 3vmin; right: 3vmin; z-index: 6; display: flex; gap: 10px; align-items: center; transition: opacity .4s ease; }
+        body.is-idle .ss-controls { opacity: 0; pointer-events: none; }
+        .ss-btn { width: 48px; height: 48px; border-radius: 50%; border: 0; background: rgba(255,255,255,.14); color: #fff; font-size: 1.25rem; display: inline-flex; align-items: center; justify-content: center; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+        .ss-btn:hover, .ss-btn:focus-visible { background: rgba(255,255,255,.28); }
+        .ss-status { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: rgba(0,0,0,.45); font-size: .85rem; font-weight: 600; }
+        .ss-dot { width: 10px; height: 10px; border-radius: 50%; background: #9ca3af; }
+        .ss-status[data-state=connected] .ss-dot { background: #22c55e; box-shadow: 0 0 0 4px rgba(34,197,94,.25); }
+        .ss-status[data-state=reconnecting] .ss-dot { background: #f59e0b; animation: ss-blink 1s infinite; }
+        .ss-status[data-state=disconnected] .ss-dot { background: #ef4444; animation: ss-blink 1s infinite; }
+        @@keyframes ss-blink { 50% { opacity: .3; } }
+        /* Bağlantı sorunu varken durum her zaman görünür */
+        .ss-alert { position: fixed; left: 50%; top: 3vmin; transform: translateX(-50%); z-index: 7; display: none; }
+        body.is-offline .ss-alert { display: inline-flex; }
+        .ss-paused { position: fixed; left: 50%; bottom: 3vmin; transform: translateX(-50%); z-index: 7; display: none; background: rgba(0,0,0,.6); padding: 10px 18px; border-radius: 999px; font-weight: 700; }
+        body.is-paused .ss-paused { display: inline-flex; gap: 8px; align-items: center; }
+        .ss-help { font-size: .8rem; opacity: .7; white-space: nowrap; }
+        @@media (max-width: 700px) { .ss-help { display: none; } }
+
+        .ss-expired { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 6vmin; background: #0c0a12; }
+        .ss-expired .bi { font-size: 10vmin; color: var(--event-color); }
+        .ss-expired h1 { font-family: var(--ss-serif); font-style: italic; font-size: 6vmin; margin: 2vmin 0; }
+        .ss-expired p { font-size: 2.6vmin; opacity: .8; max-width: 90vmin; margin: 0 auto; }
     </style>
 </head>
-<body>
+<body class="@(Model.IsStorageExpired ? "" : (Model.Items.Count == 0 ? "is-empty" : ""))">
+    @if (Model.IsStorageExpired)
+    {
+        <div class="ss-expired">
+            <div>
+                <i class="bi bi-archive" aria-hidden="true"></i>
+                <h1>@ev.CoupleName</h1>
+                <p>Bu etkinliğin albüm yayın süresi sona erdi. Slayt gösterisinde gösterilecek içerik kalmadı.</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="ss-slide" id="slideA" aria-hidden="true">
+            <img class="ss-bg" alt="" />
+            <img class="ss-photo" alt="" />
+            <div class="ss-caption"><div class="ss-caption-name"></div><div class="ss-caption-msg"></div></div>
+            <div class="ss-note"><div class="ss-note-inner"><i class="bi bi-quote" aria-hidden="true"></i><div class="ss-note-text"></div><div class="ss-note-author"></div></div></div>
+        </div>
+        <div class="ss-slide" id="slideB" aria-hidden="true">
+            <img class="ss-bg" alt="" />
+            <img class="ss-photo" alt="" />
+            <div class="ss-caption"><div class="ss-caption-name"></div><div class="ss-caption-msg"></div></div>
+            <div class="ss-note"><div class="ss-note-inner"><i class="bi bi-quote" aria-hidden="true"></i><div class="ss-note-text"></div><div class="ss-note-author"></div></div></div>
+        </div>
 
-    <div class="brand-overlay">
-        @if (!string.IsNullOrEmpty(weddingEvent.LogoUrl))
-        {
-             <img src="@weddingEvent.LogoUrl" alt="Partner Logo">
-        }
-        else
-        {
-             <span><i class="bi bi-stars"></i> KarWedding</span>
-        }
-    </div>
-
-    <div id="slideshow-container">
-        @if (Model != null && Model.Count() > 0)
-        {
-            var index = 0;
-            foreach (var item in Model)
+        <div class="ss-brand">
+            @if (logoUrl != null)
             {
-                <div class="slide @(index == 0 ? "active" : "")" data-index="@index">
-                    <img src="@item.PhotoPath" alt="Wedding Photo">
-                    @if (!string.IsNullOrEmpty(item.Message))
-                    {
-                        <div class="message-box">"@item.Message"</div>
-                    }
-                    <div class="sender-name">@item.GuestName</div>
-                </div>
-                index++;
+                <img src="@logoUrl" alt="@(salonName ?? "Salon logosu")" />
             }
-        }
-        else
+            <div>
+                <div class="ss-couple">@ev.CoupleName</div>
+                <div class="ss-sub">@(salonName ?? (customBranding ? EventTypes.DisplayName(ev.EventType) : "KarWed · Canlı Albüm"))</div>
+            </div>
+        </div>
+
+        @if (Model.UploadOpen)
         {
-            <div class="waiting-message">
-                Fotoğraflar yüklenince burada görünecek...
+            <div class="ss-qr">
+                <div class="ss-qr-code">@Html.Raw(Model.QrSvg)</div>
+                <div class="ss-qr-label"><i class="bi bi-camera-fill" aria-hidden="true"></i>Fotoğrafını yükle</div>
             </div>
         }
-    </div>
 
-    <div class="qr-overlay">
-        <!-- QR Code Placeholder (You can use a library or API later) -->
-        <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=@Context.Request.Scheme://@Context.Request.Host/event/@weddingEvent.Slug" alt="QR Code">
-        <div class="small mt-1 fw-bold">Fotoğraf Yükle</div>
-    </div>
+        <div class="ss-empty">
+            <div class="ss-empty-inner">
+                <div class="ss-empty-text">
+                    <h1>@ev.CoupleName</h1>
+                    @if (Model.UploadOpen)
+                    {
+                        <div class="ss-empty-lead">İlk fotoğrafı siz yükleyin!</div>
+                        <p>Telefonunuzun kamerasıyla QR kodu okutun, çektiğiniz fotoğraflar ve mesajlarınız burada canlı olarak görünsün.</p>
+                    }
+                    else
+                    {
+                        <div class="ss-empty-lead">Henüz gösterilecek bir anı yok.</div>
+                    }
+                </div>
+                @if (Model.UploadOpen)
+                {
+                    <div class="ss-empty-qr">@Html.Raw(Model.QrSvg)</div>
+                }
+            </div>
+        </div>
 
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/js/signalr/dist/browser/signalr.js"></script> <!-- Libman ile eklemek gerekecek veya CDN -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/6.0.1/signalr.js"></script>
-    
-    <script>
-        const slug = "@weddingEvent.Slug";
-        let slides = document.querySelectorAll('.slide');
-        let currentIndex = 0;
-        let slideInterval;
-        const intervalTime = 5000; // 5 saniye
-        const container = document.getElementById('slideshow-container');
+        <div class="ss-controls" id="controls">
+            <span class="ss-status" id="status" data-state="connecting" role="status"><span class="ss-dot" aria-hidden="true"></span><span id="statusText">Bağlanıyor…</span></span>
+            <span class="ss-help">Boşluk: duraklat · F: tam ekran</span>
+            <button type="button" class="ss-btn" id="pauseBtn" aria-label="Duraklat" title="Duraklat (Boşluk)"><i class="bi bi-pause-fill" aria-hidden="true"></i></button>
+            <button type="button" class="ss-btn" id="fullscreenBtn" aria-label="Tam ekran" title="Tam ekran (F)"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i></button>
+        </div>
+        <span class="ss-status ss-alert" id="offlineAlert" data-state="disconnected"><span class="ss-dot" aria-hidden="true"></span>Bağlantı koptu, yeniden bağlanılıyor…</span>
+        <div class="ss-paused" aria-live="polite"><i class="bi bi-pause-circle-fill" aria-hidden="true"></i>Duraklatıldı</div>
+    }
 
-        // Slayt döngüsü
-        function startSlideshow() {
-            if (slides.length <= 1) return; // Tek slayt varsa dönme
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @if (!Model.IsStorageExpired)
+    {
+        <partial name="_SignalRScript" />
+        <script>
+            (function () {
+                'use strict';
+                var cfg = @Json.Serialize(clientConfig);
+                var initialItems = @Json.Serialize(Model.Items);
 
-            slideInterval = setInterval(() => {
-                slides[currentIndex].classList.remove('active');
-                currentIndex = (currentIndex + 1) % slides.length;
-                slides[currentIndex].classList.add('active');
-            }, intervalTime);
-        }
+                var MAX_ITEMS = 300;
+                var DURATION = cfg.duration * 1000;
+                var body = document.body;
 
-        // Yeni fotoğraf geldiğinde
-        function addNewSlide(photoPath, message, guestName) {
-            // "Bekleniyor" mesajını kaldır
-            if (document.querySelector('.waiting-message')) {
-                container.innerHTML = '';
-            }
+                // -----------------------------------------------------------
+                // Kuyruk
+                // -----------------------------------------------------------
+                var queue = [];
+                var seen = new Set();
+                var orderSeq = 0;
+                var pos = -1;            // şu an gösterilen öğenin kuyruk indeksi
+                var insertAt = null;     // canlı gelenlerin eklendiği bir sonraki indeks (art arda gelenler sırayla oynar)
+                var shown = null;        // ekrandaki öğe
+                var pendingShow = null;  // hazırlanan öğe
+                var timer = null;
+                var paused = false;
+                var failures = 0;
 
-            const div = document.createElement('div');
-            div.className = 'slide';
-            if (slides.length === 0) div.classList.add('active');
-            
-            const img = document.createElement('img');
-            img.src = photoPath || '';
-            img.alt = 'Wedding Photo';
-            div.appendChild(img);
+                function safePath(p) { return typeof p === 'string' && p.indexOf('/uploads/') === 0 ? p : null; }
+                function isPhoto(dto) { return !!safePath(dto.photoPath); }
+                function valid(dto) { return dto && dto.id && (isPhoto(dto) || (dto.message && String(dto.message).trim())); }
+                function wrap(dto, live) { return { dto: dto, order: orderSeq++, live: !!live }; }
 
-            if (message) {
-                const msgDiv = document.createElement('div');
-                msgDiv.className = 'message-box';
-                msgDiv.textContent = `"${message}"`;
-                div.appendChild(msgDiv);
-            }
+                initialItems.forEach(function (dto) {
+                    if (!valid(dto) || seen.has(dto.id)) return;
+                    seen.add(dto.id);
+                    queue.push(wrap(dto, false));
+                });
 
-            const nameDiv = document.createElement('div');
-            nameDiv.className = 'sender-name';
-            nameDiv.textContent = guestName || 'Misafir';
-            div.appendChild(nameDiv);
-            container.appendChild(div);
+                function indexOfId(id) {
+                    for (var i = 0; i < queue.length; i++) if (queue[i].dto.id === id) return i;
+                    return -1;
+                }
 
-            // Listeyi güncelle
-            slides = document.querySelectorAll('.slide');
+                function removeAt(i) {
+                    queue.splice(i, 1);
+                    if (i < pos) pos--;
+                    if (insertAt !== null && i < insertAt) insertAt--;
+                }
 
-            // Eğer ilk fotoğrafsa slaytı başlat
-            if (slides.length === 2) {
-                startSlideshow();
-            }
-        }
+                function trim() {
+                    while (queue.length > MAX_ITEMS) {
+                        var victim = -1;
+                        for (var i = 0; i < queue.length; i++) {
+                            if (i === pos) continue;
+                            if (insertAt !== null && i > pos && i < insertAt) continue; // henüz oynatılmamış yeni gelenler
+                            if (victim === -1 || queue[i].order < queue[victim].order) victim = i;
+                        }
+                        if (victim === -1) break;
+                        removeAt(victim);
+                    }
+                }
 
-        if (slides.length > 0) {
-            startSlideshow();
-        }
+                function addLive(dto) {
+                    if (!valid(dto) || seen.has(dto.id)) return;
+                    seen.add(dto.id);
+                    var item = wrap(dto, true);
+                    var at = (insertAt !== null && insertAt > pos && insertAt <= queue.length) ? insertAt : pos + 1;
+                    queue.splice(at, 0, item);
+                    insertAt = at + 1;
+                    trim();
+                    if (!shown && !pendingShow) { setEmpty(false); next(); }
+                    else preloadNext();
+                }
 
-        // SignalR Bağlantısı
-        const connection = new signalR.HubConnectionBuilder()
-            .withUrl("/slideshowHub")
-            .build();
+                function removeLive(id) {
+                    var i = indexOfId(id);
+                    if (i === -1) return;
+                    var wasCurrent = i === pos;
+                    removeAt(i);
+                    if (wasCurrent) {
+                        pos--; // sonraki öğe bu indekse kaydı
+                        next();
+                    } else if (!queue.length) {
+                        next();
+                    }
+                }
 
-        connection.on("ReceiveNewPhoto", function (photoPath, message, guestName) {
-            addNewSlide(photoPath, message, guestName);
-            
-            // Opsiyonel: Yeni gelen fotoğrafı hemen göster
-            if (slides.length > 1) {
-                clearInterval(slideInterval);
-                slides[currentIndex].classList.remove('active');
-                currentIndex = slides.length - 1; // Son eklenen
-                slides[currentIndex].classList.add('active');
-                startSlideshow();
-            }
-        });
+                // -----------------------------------------------------------
+                // Oynatıcı
+                // -----------------------------------------------------------
+                var slides = [document.getElementById('slideA'), document.getElementById('slideB')];
+                var front = 0;
+                var preloadImg = null;
 
-        connection.start().then(function () {
-            console.log("SignalR Connected!");
-            connection.invoke("JoinGroup", slug).catch(function (err) {
-                return console.error(err.toString());
-            });
-        }).catch(function (err) {
-            return console.error(err.toString());
-        });
+                function setEmpty(empty) { body.classList.toggle('is-empty', empty); }
 
-    </script>
+                function lengthClass(text) {
+                    var n = text.length;
+                    return n <= 60 ? 'len-xs' : n <= 140 ? 'len-s' : n <= 300 ? 'len-m' : n <= 550 ? 'len-l' : 'len-xl';
+                }
+
+                function slideDuration(item) {
+                    if (isPhoto(item.dto)) return DURATION + (item.dto.message ? Math.min(4000, item.dto.message.length * 25) : 0);
+                    return DURATION + Math.min(8000, (item.dto.message || '').length * 30);
+                }
+
+                function loadImage(src) {
+                    return new Promise(function (resolve) {
+                        var img = new Image();
+                        var done = false;
+                        var t = setTimeout(function () { finish(false); }, 20000);
+                        function finish(ok) { if (done) return; done = true; clearTimeout(t); resolve(ok); }
+                        img.onload = function () { finish(true); };
+                        img.onerror = function () { finish(false); };
+                        img.src = src;
+                    });
+                }
+
+                function fill(slide, item) {
+                    var dto = item.dto;
+                    var name = (dto.guestName || '').trim() || 'Misafir';
+                    slide.classList.remove('is-photo', 'is-note');
+                    if (isPhoto(dto)) {
+                        slide.classList.add('is-photo');
+                        var src = safePath(dto.photoPath);
+                        slide.querySelector('.ss-bg').src = src;
+                        var photo = slide.querySelector('.ss-photo');
+                        photo.classList.remove('kenburns');
+                        photo.src = src;
+                        photo.style.setProperty('--ss-zoom', (slideDuration(item) / 1000 + 2) + 's');
+                        var nameEl = slide.querySelector('.ss-caption-name');
+                        nameEl.textContent = '';
+                        var icon = document.createElement('i');
+                        icon.className = 'bi bi-camera-fill';
+                        icon.setAttribute('aria-hidden', 'true');
+                        nameEl.appendChild(icon);
+                        nameEl.appendChild(document.createTextNode(name));
+                        if (item.live) {
+                            var badge = document.createElement('span');
+                            badge.className = 'ss-new';
+                            badge.textContent = 'Yeni';
+                            nameEl.appendChild(badge);
+                        }
+                        var msg = slide.querySelector('.ss-caption-msg');
+                        msg.textContent = dto.message || '';
+                        msg.style.display = dto.message ? '' : 'none';
+                    } else {
+                        slide.classList.add('is-note');
+                        var text = slide.querySelector('.ss-note-text');
+                        text.className = 'ss-note-text ' + lengthClass(dto.message || '');
+                        text.textContent = dto.message || '';
+                        var author = slide.querySelector('.ss-note-author');
+                        author.textContent = '— ' + name;
+                        if (item.live) {
+                            var b = document.createElement('span');
+                            b.className = 'ss-new';
+                            b.textContent = 'Yeni';
+                            author.appendChild(b);
+                        }
+                    }
+                }
+
+                function swap() {
+                    var incoming = slides[1 - front];
+                    var outgoing = slides[front];
+                    incoming.classList.add('is-active');
+                    outgoing.classList.remove('is-active');
+                    var photo = incoming.querySelector('.ss-photo');
+                    void photo.offsetWidth; // animasyonu yeniden başlat
+                    photo.classList.add('kenburns');
+                    front = 1 - front;
+                }
+
+                function schedule(ms) {
+                    clearTimeout(timer);
+                    if (paused) return;
+                    timer = setTimeout(next, ms);
+                }
+
+                function preloadNext() {
+                    if (queue.length < 2) return;
+                    var nextItem = queue[(pos + 1) % queue.length];
+                    if (nextItem && isPhoto(nextItem.dto)) {
+                        preloadImg = new Image();
+                        preloadImg.src = safePath(nextItem.dto.photoPath);
+                    }
+                }
+
+                function next() {
+                    clearTimeout(timer);
+                    if (!queue.length) {
+                        shown = null;
+                        pendingShow = null;
+                        pos = -1;
+                        insertAt = null;
+                        setEmpty(true);
+                        return;
+                    }
+                    setEmpty(false);
+                    if (queue.length === 1 && shown === queue[0]) { pos = 0; schedule(slideDuration(shown)); return; }
+
+                    pos = (pos + 1) % queue.length;
+                    var item = queue[pos];
+                    // Canlı gelen zincirin dışına çıkıldıysa (veya başa sarıldıysa) yeni gelenler tekrar "şimdiki slayttan hemen sonra"ya eklenir
+                    if (insertAt !== null && (pos >= insertAt || !item.live)) insertAt = null;
+                    pendingShow = item;
+
+                    var ready = isPhoto(item.dto) ? loadImage(safePath(item.dto.photoPath)) : Promise.resolve(true);
+                    ready.then(function (ok) {
+                        if (pendingShow !== item) return; // bu arada başka bir öğeye geçildi
+                        pendingShow = null;
+                        if (!ok) {
+                            // Yüklenemeyen görseli atla; hepsi başarısızsa bekleyip yeniden dene
+                            failures++;
+                            if (failures >= queue.length) { failures = 0; schedule(DURATION); } else { next(); }
+                            return;
+                        }
+                        failures = 0;
+                        fill(slides[1 - front], item);
+                        swap();
+                        shown = item;
+                        item.live = false;
+                        schedule(slideDuration(item));
+                        preloadNext();
+                    });
+                }
+
+                // -----------------------------------------------------------
+                // Kontroller: duraklat, tam ekran, imleç gizleme, ekranın kararmaması
+                // -----------------------------------------------------------
+                var pauseBtn = document.getElementById('pauseBtn');
+                var fullscreenBtn = document.getElementById('fullscreenBtn');
+
+                function togglePause() {
+                    paused = !paused;
+                    body.classList.toggle('is-paused', paused);
+                    pauseBtn.querySelector('.bi').className = paused ? 'bi bi-play-fill' : 'bi bi-pause-fill';
+                    pauseBtn.setAttribute('aria-label', paused ? 'Devam et' : 'Duraklat');
+                    if (paused) clearTimeout(timer);
+                    else if (shown) schedule(slideDuration(shown));
+                    else next();
+                }
+
+                function isFullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+                function toggleFullscreen() {
+                    var el = document.documentElement;
+                    if (isFullscreen()) {
+                        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+                    } else {
+                        var req = el.requestFullscreen || el.webkitRequestFullscreen;
+                        if (req) {
+                            var p = req.call(el);
+                            if (p && p.catch) p.catch(function () { kwToast('Tam ekran açılamadı.', 'warning'); });
+                        }
+                    }
+                    requestWakeLock();
+                }
+                function onFullscreenChange() {
+                    var fs = isFullscreen();
+                    fullscreenBtn.querySelector('.bi').className = fs ? 'bi bi-fullscreen-exit' : 'bi bi-arrows-fullscreen';
+                    fullscreenBtn.setAttribute('aria-label', fs ? 'Tam ekrandan çık' : 'Tam ekran');
+                }
+                document.addEventListener('fullscreenchange', onFullscreenChange);
+                document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+
+                pauseBtn.addEventListener('click', togglePause);
+                fullscreenBtn.addEventListener('click', toggleFullscreen);
+                document.addEventListener('keydown', function (e) {
+                    if (e.target && /input|textarea|select/i.test(e.target.tagName)) return;
+                    if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); togglePause(); }
+                    else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); toggleFullscreen(); }
+                    else if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
+                });
+
+                var idleTimer = null;
+                function wake() {
+                    body.classList.remove('is-idle');
+                    clearTimeout(idleTimer);
+                    idleTimer = setTimeout(function () { body.classList.add('is-idle'); }, 3000);
+                }
+                ['mousemove', 'mousedown', 'keydown', 'touchstart'].forEach(function (t) {
+                    document.addEventListener(t, wake, { passive: true });
+                });
+                wake();
+
+                var wakeLock = null;
+                function requestWakeLock() {
+                    if (!('wakeLock' in navigator) || wakeLock || document.visibilityState !== 'visible') return;
+                    navigator.wakeLock.request('screen').then(function (lock) {
+                        wakeLock = lock;
+                        lock.addEventListener('release', function () { wakeLock = null; });
+                    }).catch(function () { });
+                }
+                document.addEventListener('visibilitychange', function () {
+                    if (document.visibilityState === 'visible') requestWakeLock();
+                });
+                document.addEventListener('click', requestWakeLock);
+                requestWakeLock();
+
+                // -----------------------------------------------------------
+                // Canlı bağlantı
+                // -----------------------------------------------------------
+                var statusEl = document.getElementById('status');
+                var statusText = document.getElementById('statusText');
+                var STATUS_TEXT = { connected: 'Canlı', reconnecting: 'Yeniden bağlanıyor…', disconnected: 'Bağlantı yok', connecting: 'Bağlanıyor…' };
+                function setStatus(state) {
+                    statusEl.dataset.state = state;
+                    statusText.textContent = STATUS_TEXT[state] || state;
+                    body.classList.toggle('is-offline', state === 'disconnected' || state === 'reconnecting');
+                }
+
+                function resync() {
+                    // Bağlantı kopukken onaylanan içerikleri kaçırmamak için son içerikleri kontrol et
+                    kwFetch(cfg.entriesUrl + '?skip=0&type=all').then(function (r) { return r.ok ? r.json() : null; })
+                        .then(function (data) {
+                            if (!data || !data.items) return;
+                            data.items.slice().reverse().forEach(function (dto) { if (!seen.has(dto.id)) addLive(dto); });
+                        }).catch(function () { });
+                }
+
+                var hub = kwHub('/slideshowHub', function (c) { return c.invoke('JoinGroup', cfg.slug); }, {
+                    onStateChange: setStatus,
+                    onReconnected: resync
+                });
+                if (hub) {
+                    hub.on('ReceiveNewPhoto', addLive);
+                    hub.on('RemoveEntry', removeLive);
+                } else {
+                    setStatus('disconnected');
+                }
+                // Gece boyunca güvenlik ağı: 5 dakikada bir kaçan içerik kontrolü
+                setInterval(resync, 5 * 60 * 1000);
+
+                // Başla
+                if (queue.length) next(); else setEmpty(true);
+            })();
+        </script>
+    }
 </body>
 </html>

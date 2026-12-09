@@ -1,0 +1,32 @@
+@*
+    Yasal metinler ve iletişim sayfası için sade okuma düzeni (landing menüsü + alt bilgi).
+    ViewData: Title (h1), Lead (alt başlık, isteğe bağlı), Updated (son güncelleme metni, isteğe bağlı).
+*@
+@{
+    Layout = "~/Views/Shared/_LandingLayout.cshtml";
+    var lead = ViewData["Lead"] as string;
+    var updated = ViewData["Updated"] as string;
+}
+<header class="kw-legal-hero">
+    <div class="container" style="max-width: 52rem;">
+        <nav aria-label="Sayfa konumu" class="small mb-2">
+            <a href="/" class="text-decoration-none">Ana sayfa</a>
+            <span class="mx-1" aria-hidden="true">/</span>
+            <span class="kw-legal-meta">@ViewData["Title"]</span>
+        </nav>
+        <h1 class="mb-2">@ViewData["Title"]</h1>
+        @if (!string.IsNullOrEmpty(lead))
+        {
+            <p class="lead kw-legal-meta mb-1">@lead</p>
+        }
+        @if (!string.IsNullOrEmpty(updated))
+        {
+            <p class="small kw-legal-meta mb-0">Son güncelleme: @updated</p>
+        }
+    </div>
+</header>
+<div class="container">
+    <article class="kw-legal">
+        @RenderBody()
+    </article>
+</div>

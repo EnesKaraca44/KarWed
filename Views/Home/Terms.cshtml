@@ -1,0 +1,118 @@
+@using dugunsalonu.ViewModels
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
+    Layout = "~/Views/Shared/_LegalLayout.cshtml";
+    ViewData["Title"] = "Kullanım Koşulları";
+    ViewData["Description"] = "KarWed dijital etkinlik albümü hizmetinin kullanım koşulları: hesap, içerik kuralları, planlar ve sorumluluklar.";
+    ViewData["Lead"] = "KarWed'i kullanarak aşağıdaki koşulları kabul etmiş olursunuz. Lütfen dikkatlice okuyun.";
+    ViewData["Updated"] = "10 Aralık 2026";
+    var supportEmail = Configuration["App:SupportEmail"] ?? "destek@karwed.com";
+    var reportMail = $"mailto:{supportEmail}?subject={Uri.EscapeDataString("İçerik Bildirimi")}";
+}
+<!-- Bu metinler örnek niteliğindedir; yayına almadan önce hukuki danışmanlık alın. Şirket unvanı ve adres bilgilerini ekleyin. -->
+
+<h2 id="tanimlar">1. Hizmetin tanımı</h2>
+<p>
+    KarWed; düğün, nişan, doğum günü, kurumsal etkinlik ve benzeri organizasyonlar için QR kod ile erişilen dijital anı albümü
+    hizmetidir. Etkinlik sahibi (“Kullanıcı”) bir etkinlik oluşturur; etkinliğe katılan kişiler (“Misafir”) albüm linki veya QR kod
+    aracılığıyla fotoğraf ve yazılı mesaj paylaşabilir. Onaylanan içerikler albümde ve canlı slayt gösterisinde yayınlanır.
+</p>
+
+<h2 id="hesap">2. Hesap</h2>
+<ul>
+    <li>Hesap oluşturmak için 18 yaşını doldurmuş olmanız ve doğru bilgi vermeniz gerekir.</li>
+    <li>Şifrenizin gizliliğinden ve hesabınız üzerinden yapılan işlemlerden siz sorumlusunuz. Yetkisiz bir kullanım fark ederseniz derhal bize bildirin.</li>
+    <li>Misafirlerin içerik paylaşmak için hesap açması gerekmez.</li>
+</ul>
+
+<h2 id="kullanici-sorumluluklari">3. Etkinlik sahibinin sorumlulukları</h2>
+<ul>
+    <li>Albüm linkini ve QR kodu yalnızca davetlilerinizle paylaşmak ve misafirlerinizi albümün varlığı hakkında bilgilendirmek,</li>
+    <li>Onaylayarak yayınladığınız içeriklerin hukuka ve bu koşullara uygun olmasını sağlamak,</li>
+    <li>Bir misafirin kendi içeriğinin kaldırılmasına ilişkin makul taleplerini yerine getirmek.</li>
+</ul>
+
+<h2 id="icerik-kurallari">4. İçerik kuralları</h2>
+<p>Aşağıdaki içeriklerin yüklenmesi yasaktır:</p>
+<ul>
+    <li>Müstehcen, şiddet içeren, nefret söylemi barındıran veya hukuka aykırı içerikler,</li>
+    <li>Başkalarının özel hayatını ihlal eden veya rızası olmadan paylaşılmasında sakınca bulunan görüntüler,</li>
+    <li>Telif hakkı, marka veya başka bir fikri mülkiyet hakkını ihlal eden içerikler,</li>
+    <li>Reklam, spam, zararlı yazılım veya hizmetin işleyişini bozmaya yönelik içerikler.</li>
+</ul>
+<p>
+    Bu kurallara aykırı içerikleri önceden bildirimde bulunmaksızın kaldırma ve ilgili erişimi kısıtlama hakkımız saklıdır.
+    Uygunsuz bir içerik bildirmek için <a href="@reportMail">@supportEmail</a> adresine albüm linkiyle birlikte yazabilirsiniz.
+</p>
+
+<h2 id="icerik-haklari">5. İçerik üzerindeki haklar</h2>
+<p>
+    Yüklenen fotoğraf ve mesajlar üzerindeki haklar onları paylaşan kişilere aittir. İçerik paylaşan kişi, KarWed'e yalnızca hizmetin
+    sunulması (saklama, yeniden boyutlandırma, albümde ve slayt gösterisinde gösterme, etkinlik sahibinin indirmesine izin verme)
+    amacıyla, saklama süresiyle sınırlı, devredilemez ve ücretsiz bir kullanım izni verir. KarWed içerikleri pazarlama veya başka
+    bir amaçla kullanmaz.
+</p>
+
+<h2 id="planlar">6. Planlar, süreler ve ücretler</h2>
+<div class="table-responsive">
+    <table>
+        <thead>
+            <tr>
+                <th scope="col">Plan</th>
+                <th scope="col">Ücret</th>
+                <th scope="col">Yükleme hakkı</th>
+                <th scope="col">Yükleme süresi</th>
+                <th scope="col">Saklama süresi</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>@PlanConfig.DisplayName("Free")</td>
+                <td>0 TL</td>
+                <td>@PlanConfig.GetUploadLimit("Free") fotoğraf ve mesaj</td>
+                <td>Etkinlikten sonra @PlanConfig.GetUploadDays("Free") gün</td>
+                <td>Etkinlikten sonra @PlanConfig.GetStorageDays("Free") gün</td>
+            </tr>
+            @foreach (var plan in PlanConfig.PaidPlans)
+            {
+                <tr>
+                    <td>@PlanConfig.DisplayName(plan)</td>
+                    <td>@PlanConfig.GetPrice(plan) TL (tek seferlik, etkinlik başına)</td>
+                    <td>@PlanConfig.GetUploadLimit(plan)</td>
+                    <td>Etkinlikten sonra @PlanConfig.GetUploadDays(plan) gün</td>
+                    <td>Etkinlikten sonra @PlanConfig.GetStorageDays(plan) gün</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+<ul class="mt-3">
+    <li>Ücretli planlar tek seferlik ödenir; abonelik veya otomatik yenileme yoktur. Bir ödeme yalnızca seçilen tek bir etkinliğe uygulanır.</li>
+    <li>@PlanConfig.DisplayName("SalonBusiness") planında misafir sayfalarında salon/firma logosu ve adı gösterilebilir.</li>
+    <li>Süreler etkinlik tarihinden itibaren hesaplanır. Yükleme süresi dolduğunda yeni yükleme alınmaz; saklama süresi dolduğunda içerikler albümde gösterilmez.</li>
+    <li>Satın alma koşulları ve iade için <a asp-controller="Home" asp-action="DistanceSales">Mesafeli Satış Sözleşmesi</a>'ne bakın.</li>
+</ul>
+
+<h2 id="hizmet">7. Hizmetin sürekliliği ve sorumluluk</h2>
+<p>
+    Hizmeti kesintisiz ve hatasız sunmak için makul çabayı gösteririz; ancak bakım, altyapı sağlayıcılarından kaynaklanan arızalar veya
+    mücbir sebepler nedeniyle geçici kesintiler yaşanabilir. Önemli anılarınızı saklama süresi dolmadan panelinizden indirmenizi
+    öneririz. KarWed'in sorumluluğu, kasıt ve ağır ihmal hâlleri ile tüketici mevzuatından doğan haklar saklı kalmak kaydıyla,
+    ilgili etkinlik için ödenen ücretle sınırlıdır.
+</p>
+
+<h2 id="fesih">8. Hesabın kapatılması</h2>
+<p>
+    Hesabınızın kapatılması için dilediğiniz zaman bize yazabilirsiniz. Bu koşulların ciddi şekilde ihlal edilmesi hâlinde hesabı askıya
+    alma veya kapatma hakkımız saklıdır.
+</p>
+
+<h2 id="degisiklikler">9. Değişiklikler ve uygulanacak hukuk</h2>
+<p>
+    Bu koşullar güncellenebilir; önemli değişiklikleri sitede duyururuz. Koşullar Türkiye Cumhuriyeti hukukuna tabidir. Tüketici
+    işlemlerinden doğan uyuşmazlıklarda, parasal sınırlar dâhilinde Tüketici Hakem Heyetleri, aşan durumlarda Tüketici Mahkemeleri yetkilidir.
+</p>
+<p>
+    Kişisel verilerin işlenmesi hakkında bilgi için <a asp-controller="Home" asp-action="Privacy">Gizlilik Politikası ve KVKK Aydınlatma Metni</a>'ni,
+    sorularınız için <a asp-controller="Home" asp-action="Contact">İletişim</a> sayfasını ziyaret edebilirsiniz.
+</p>
