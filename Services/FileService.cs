@@ -35,6 +35,14 @@ namespace dugunsalonu.Services
         private const long MaxFileSize = 10 * 1024 * 1024;
 
         // Sıkıştırma bombasına karşı: en fazla 60 megapiksel ve tek kare çözülür.
+        // Yüklemeler yalnızca izin verilen formatların çözücüleriyle açılır. TIFF, BMP vb. çözücüler kapalıdır:
+        // ImageSharp 3.1.x'teki bilinen açıkların çoğu TIFF çözücüsündedir ve sahte uzantılı dosyalar bu yolla da açılamaz.
+        private static readonly Configuration UploadImageConfig = new(
+            new SixLabors.ImageSharp.Formats.Jpeg.JpegConfigurationModule(),
+            new SixLabors.ImageSharp.Formats.Png.PngConfigurationModule(),
+            new SixLabors.ImageSharp.Formats.Gif.GifConfigurationModule(),
+            new SixLabors.ImageSharp.Formats.Webp.WebpConfigurationModule());
+
         private const long MaxPixels = 60_000_000;
         private const int MaxDimension = 2048;   // Kaydedilen görselin uzun kenarı
         private const int ThumbDimension = 480;  // Albüm önizlemesi
@@ -93,7 +101,7 @@ namespace dugunsalonu.Services
                 await using var stream = file.OpenReadStream();
 
                 // Önce yalnızca başlık okunur: devasa piksel sayısı varsa belleğe hiç açılmaz.
-                var info = await Image.IdentifyAsync(stream);
+                var info = await Image.IdentifyAsync(new DecoderOptions { Configuration = UploadImageConfig }, stream);
                 if ((long)info.Width * info.Height > MaxPixels)
                     throw new InvalidOperationException($"\"{SafeName(file.FileName)}\" çözünürlüğü çok yüksek.");
                 stream.Position = 0;
@@ -101,8 +109,8 @@ namespace dugunsalonu.Services
                 // Büyük görseller çözülürken küçültülür (bellek tasarrufu). TargetSize küçük görselleri BÜYÜTTÜĞÜ için
                 // yalnızca sınırı aşan görsellerde kullanılır. MaxFrames = 1: animasyonlu GIF/WEBP'de yalnızca ilk kare.
                 var decoderOptions = info.Width > MaxDimension || info.Height > MaxDimension
-                    ? new DecoderOptions { MaxFrames = 1, TargetSize = new Size(MaxDimension, MaxDimension) }
-                    : new DecoderOptions { MaxFrames = 1 };
+                    ? new DecoderOptions { Configuration = UploadImageConfig, MaxFrames = 1, TargetSize = new Size(MaxDimension, MaxDimension) }
+                    : new DecoderOptions { Configuration = UploadImageConfig, MaxFrames = 1 };
 
                 using var image = await Image.LoadAsync(decoderOptions, stream);
 
