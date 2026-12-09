@@ -1,292 +1,753 @@
-@model dugunsalonu.ViewModels.GuestEntryViewModel
+@model dugunsalonu.ViewModels.GuestUploadPageViewModel
+@using dugunsalonu.ViewModels
 @{
-    Layout = null;
-    var weddingEvent = ViewBag.Event as dugunsalonu.Models.WeddingEvent;
+    Layout = "_GuestLayout";
+    var ev = Model.Event;
+    ViewData["GuestEvent"] = ev;
+    ViewData["Title"] = "Anı Paylaş";
+    var albumUrl = $"/event/{Uri.EscapeDataString(ev.Slug)}";
+    var serverErrors = ViewData.ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage)
+        .Where(m => !string.IsNullOrEmpty(m)).Distinct().ToList();
+    var clientConfig = new
+    {
+        uploadUrl = $"/event/{Uri.EscapeDataString(ev.Slug)}/upload-photo",
+        messageUrl = $"/event/{Uri.EscapeDataString(ev.Slug)}/upload-message",
+        successUrl = $"/event/{Uri.EscapeDataString(ev.Slug)}/success",
+        allowMessages = ev.AllowMessages,
+        remaining = Model.Remaining,
+        maxFiles = Model.MaxFilesPerBatch,
+        maxBytes = Model.MaxFileSizeMb * 1024 * 1024,
+        maxNameLength = GuestEntry.MaxGuestNameLength,
+        maxMessageLength = GuestEntry.MaxMessageLength
+    };
 }
-<!DOCTYPE html>
-<html lang="tr">
-<head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@weddingEvent?.CoupleName - Yükle</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+@section HeaderStart {
+    <a class="gw-icon-link" href="@albumUrl"><i class="bi bi-arrow-left" aria-hidden="true"></i><span>Albüm</span></a>
+}
+
+@section Head {
     <style>
-        body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            background-color: white;
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            color: #333;
-        }
+        .up-hero { text-align: center; padding: 2rem 0 1.25rem; }
+        .up-hero .gw-couple { font-size: clamp(1.9rem, 6.5vw, 3rem); margin: .75rem 0 .35rem; }
+        .up-date { color: var(--kw-muted); font-weight: 500; }
+        .up-card { padding: 1.25rem; border-radius: var(--kw-radius-lg); }
+        @@media (min-width: 576px) { .up-card { padding: 2rem; } }
 
-        .header {
-            padding: 1rem 2rem;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 1px solid #f0f0f0;
-        }
+        .up-label { font-weight: 700; margin-bottom: .4rem; display: block; }
+        .up-optional { font-weight: 500; color: var(--kw-muted); font-size: .88rem; }
+        .form-control { border-radius: 12px; padding: .75rem .9rem; font-size: 1rem; }
 
-        .btn-back-link {
-            text-decoration: none;
-            color: #667eea;
-            font-weight: 500;
-            display: flex;
-            align-items: center;
-            gap: 5px;
-        }
-        .btn-back-link:hover { text-decoration: underline; }
-
-        .brand-logo {
-            background: #667eea;
-            color: white;
-            padding: 4px 10px;
-            border-radius: 6px;
-            font-weight: 700;
-            font-size: 0.9rem;
-        }
-
-        .main-container {
-            max-width: 800px;
-            width: 100%;
-            margin: 0 auto;
-            padding: 2rem;
+        .up-drop {
+            position: relative;
+            display: block;
+            border: 2px dashed rgba(var(--event-color-rgb), .45);
+            background: rgba(var(--event-color-rgb), .05);
+            border-radius: var(--kw-radius);
+            padding: 1.75rem 1rem;
             text-align: center;
-            flex-grow: 1;
-        }
-
-        .event-title {
-            font-weight: 700;
-            font-size: 1.5rem;
-            margin-bottom: 2rem;
-        }
-
-        .upload-zone {
-            border: 2px dashed #a3bffa;
-            border-radius: 12px;
-            padding: 2rem;
-            margin-bottom: 1.5rem;
             cursor: pointer;
-            transition: all 0.2s;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            color: #667eea;
-            background: #f8faff;
+            transition: background-color .15s ease, border-color .15s ease, transform .15s ease;
         }
+        .up-drop:hover, .up-drop.is-dragover { background: rgba(var(--event-color-rgb), .1); border-color: var(--event-color); }
+        .up-drop.is-dragover { transform: scale(1.01); }
+        .up-drop:focus-within { outline: 3px solid rgba(var(--event-color-rgb), .45); outline-offset: 2px; }
+        .up-drop-icon {
+            width: 64px; height: 64px; border-radius: 50%;
+            display: inline-flex; align-items: center; justify-content: center;
+            background: var(--event-color); color: var(--event-on-color); font-size: 1.7rem;
+            box-shadow: 0 10px 24px rgba(var(--event-color-rgb), .3);
+            margin-bottom: .75rem;
+        }
+        .up-drop-title { font-weight: 700; font-size: 1.08rem; color: var(--kw-text); }
+        .up-drop-sub { color: var(--kw-muted); font-size: .88rem; margin-top: .25rem; }
+        .up-drop input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+        .up-pick-row { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; margin-top: .9rem; }
+        .up-desktop-only { display: none; }
+        @@media (pointer: fine) { .up-desktop-only { display: inline; } }
 
-        .upload-zone:hover {
-            background: #edf2ff;
-            border-color: #667eea;
+        .up-list { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: .6rem; }
+        .up-item { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #ece9f5; box-shadow: var(--kw-shadow-sm); }
+        .up-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .up-item .up-fallback { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; color: var(--kw-muted); }
+        .up-remove {
+            position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: 50%;
+            border: 0; background: rgba(20, 18, 30, .7); color: #fff; display: flex; align-items: center; justify-content: center;
+            font-size: 1rem; cursor: pointer; z-index: 2;
         }
+        .up-remove:hover { background: rgba(20, 18, 30, .9); }
+        .up-bar { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 6px; border-radius: 6px; background: rgba(255,255,255,.65); overflow: hidden; display: none; }
+        .up-bar span { display: block; height: 100%; width: 0; background: var(--event-color); transition: width .2s ease; }
+        .up-overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; gap: .3rem; font-size: 1.6rem; color: #fff; text-align: center; }
+        .up-item[data-status=processing] .up-bar, .up-item[data-status=uploading] .up-bar { display: block; }
+        .up-item[data-status=processing] img, .up-item[data-status=uploading] img { filter: brightness(.8); }
+        .up-item[data-status=done] .up-overlay { display: flex; background: rgba(25, 135, 84, .45); }
+        .up-item[data-status=error] .up-overlay { display: flex; background: rgba(176, 42, 55, .6); }
+        .up-item[data-status=done] .up-remove, .up-item[data-status=processing] .up-remove, .up-item[data-status=uploading] .up-remove { display: none; }
+        .up-retry { border: 0; border-radius: 999px; background: #fff; color: #b02a37; font-size: .78rem; font-weight: 700; padding: .25rem .7rem; }
 
-        .upload-zone i {
-            font-size: 2.5rem;
-            margin-bottom: 1rem;
-        }
-
-        .upload-text {
-            font-weight: 500;
-            font-size: 0.95rem;
-        }
-
-        .message-link {
-            color: #667eea;
-            text-decoration: none;
-            font-weight: 600;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            margin-top: 1rem;
-            font-size: 1.1rem;
-        }
-
-        .footer-note {
-            margin-top: auto;
-            padding: 2rem;
-            text-align: center;
-            color: #e76f51;
-            font-size: 0.85rem;
-            font-weight: 500;
-        }
-
-        .preview-thumb {
-            width: 64px;
-            height: 64px;
-            border-radius: 8px;
-            overflow: hidden;
-            border: 2px solid #e2e8f0;
-            flex-shrink: 0;
-        }
-        .preview-thumb img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
-        .preview-extra {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: #e2e8f0;
-            color: #64748b;
-            font-weight: 600;
-            font-size: 0.9rem;
-        }
+        .up-counter { font-size: .82rem; color: var(--kw-muted); }
+        .up-counter.is-near { color: var(--kw-warning); font-weight: 600; }
+        .up-note { font-size: .85rem; color: var(--kw-muted); display: flex; gap: .5rem; align-items: flex-start; }
+        .up-note .bi { color: var(--event-ink); margin-top: .1rem; }
+        .up-overall { display: none; }
+        .up-overall.is-visible { display: block; }
+        .up-overall .progress { height: 10px; border-radius: 10px; background: rgba(var(--event-color-rgb), .12); }
+        .up-overall .progress-bar { background: var(--event-color); transition: width .25s ease; }
+        .up-errors { display: none; }
+        .up-errors.is-visible { display: block; }
+        .up-errors ul { margin: .5rem 0 0; padding-left: 1.1rem; }
+        .up-errors li { overflow-wrap: anywhere; }
+        .up-state { text-align: center; padding: 2.5rem 1.25rem; }
+        .up-state .bi { font-size: 2.6rem; color: var(--event-ink); }
+        .up-submit { width: 100%; }
+        .spinner-border { --bs-spinner-width: 1.1rem; --bs-spinner-height: 1.1rem; --bs-spinner-border-width: .16em; }
     </style>
-</head>
-<body>
+}
 
-    <div class="header">
-        <a href="/event/@weddingEvent?.Slug" class="btn-back-link">
-            <i class="bi bi-arrow-left"></i> Albüme git
-        </a>
-        @if (!string.IsNullOrEmpty(weddingEvent?.LogoUrl))
+<div class="gw-narrow">
+    <section class="up-hero">
+        <span class="gw-eyebrow"><i class="bi bi-heart-fill" aria-hidden="true"></i>@EventTypes.DisplayName(ev.EventType)</span>
+        <h1 class="gw-couple">@ev.CoupleName</h1>
+        <div class="up-date">@GuestFormat.LongDate(ev.EventDate)</div>
+        @if (!string.IsNullOrWhiteSpace(ev.WelcomeMessage))
         {
-            <img src="@weddingEvent.LogoUrl" alt="Salon Logo" style="max-height: 40px;" />
+            <p class="gw-welcome mt-3 mb-0">@ev.WelcomeMessage</p>
         }
-        else
-        {
-            <div class="brand-logo">KarWedding</div>
-        }
-        <div class="text-secondary small">TR <i class="bi bi-chevron-down"></i></div>
-    </div>
+    </section>
 
-    <div class="main-container">
-        <h2 class="event-title">@weddingEvent?.CoupleName</h2>
+    @if (Model.UploadPeriodExpired)
+    {
+        <div class="kw-card up-card up-state">
+            <i class="bi bi-clock-history" aria-hidden="true"></i>
+            <h2 class="h4 fw-bold mt-2">Yükleme süresi sona erdi</h2>
+            <p class="text-muted mb-4">Bu etkinlik için fotoğraf ve mesaj gönderimi @GuestFormat.LongDate(Model.UploadDeadline) tarihinde kapandı. Paylaşılan anılara albümden göz atabilirsiniz.</p>
+            <a class="kw-btn gw-btn-event" href="@albumUrl"><i class="bi bi-images" aria-hidden="true"></i>Albümü görüntüle</a>
+        </div>
+    }
+    else if (Model.LimitReached)
+    {
+        <div class="kw-card up-card up-state">
+            <i class="bi bi-inboxes" aria-hidden="true"></i>
+            <h2 class="h4 fw-bold mt-2">Yükleme limiti doldu</h2>
+            <p class="text-muted mb-4">Bu etkinlik için ayrılan yükleme hakkının tamamı kullanıldı. Daha fazla yükleme için etkinlik sahibiyle iletişime geçebilirsiniz.</p>
+            <a class="kw-btn gw-btn-event" href="@albumUrl"><i class="bi bi-images" aria-hidden="true"></i>Albümü görüntüle</a>
+        </div>
+    }
+    else
+    {
+        <form id="uploadForm" class="kw-card up-card" method="post" enctype="multipart/form-data" novalidate
+              asp-controller="Guest" asp-action="Upload" asp-route-slug="@ev.Slug">
 
-        @if (ViewBag.UploadPeriodExpired == true)
-        {
-            <div class="alert alert-warning">
-                <i class="bi bi-clock-history"></i>
-                <strong>Yükleme süresi dolmuştur.</strong>
-                <p class="mb-0 mt-2">Bu etkinlik için yükleme yapılamamaktadır.</p>
-                <small>Son yükleme tarihi: @(((DateTime)ViewBag.UploadDeadline).ToString("dd.MM.yyyy"))</small>
+            @if (serverErrors.Count > 0)
+            {
+                <div class="alert alert-danger" role="alert">
+                    <div class="fw-bold mb-1"><i class="bi bi-exclamation-octagon-fill me-1" aria-hidden="true"></i>Gönderilemedi</div>
+                    <ul class="mb-0 ps-3">
+                        @foreach (var error in serverErrors)
+                        {
+                            <li>@error</li>
+                        }
+                    </ul>
+                </div>
+            }
+
+            <input type="hidden" name="GuestSessionId" id="guestSessionId" value="" />
+
+            <div class="mb-4">
+                <label class="up-label" for="guestName">Adınız</label>
+                <input type="text" class="form-control" id="guestName" name="GuestName" value="@Model.GuestName"
+                       maxlength="@GuestEntry.MaxGuestNameLength" autocomplete="name" autocapitalize="words" required
+                       placeholder="Örn. Ayşe Yılmaz" aria-describedby="guestNameHelp guestNameError" />
+                <div id="guestNameHelp" class="form-text">Fotoğraflarınızın altında bu isim görünür.</div>
+                <div id="guestNameError" class="invalid-feedback">Lütfen adınızı yazın.</div>
             </div>
-            <a href="/event/@weddingEvent?.Slug" class="btn btn-primary mt-3">Albümü Görüntüle</a>
-        }
-        else if (!ViewData.ModelState.IsValid)
-        {
-            <div class="alert alert-danger">
-                @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+
+            <div class="mb-4">
+                <span class="up-label" id="photosLabel">Fotoğraflar @if (ev.AllowMessages) {<span class="up-optional">(isteğe bağlı)</span>}</span>
+                <label class="up-drop" id="dropZone" for="photoInput">
+                    <span class="up-drop-icon" aria-hidden="true"><i class="bi bi-camera-fill"></i></span>
+                    <span class="d-block up-drop-title">Fotoğraf seçin<span class="up-desktop-only"> veya buraya sürükleyin</span></span>
+                    <span class="d-block up-drop-sub">Birden fazla fotoğraf seçebilirsiniz · tek seferde en fazla @Model.MaxFilesPerBatch</span>
+                    <input type="file" id="photoInput" name="Photos" accept="image/*" multiple aria-labelledby="photosLabel" />
+                </label>
+                <div class="up-pick-row">
+                    <label class="kw-btn kw-btn-sm gw-btn-soft d-none" id="cameraButton" for="cameraInput">
+                        <i class="bi bi-camera" aria-hidden="true"></i>Kamerayla çek
+                    </label>
+                    <input type="file" id="cameraInput" accept="image/*" capture="environment" class="visually-hidden" tabindex="-1" aria-hidden="true" />
+                </div>
+                <ul class="up-list" id="fileList" aria-label="Seçilen fotoğraflar"></ul>
+                @if (Model.Remaining.HasValue)
                 {
-                    <p class="mb-0">@error.ErrorMessage</p>
+                    <div class="form-text mt-2"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Bu etkinlik için <strong id="remainingCount">@Model.Remaining</strong> yükleme hakkı kaldı.</div>
                 }
             </div>
-        }
 
-        @if (ViewBag.UploadPeriodExpired != true)
-        {
-        <!-- Image Upload Form - Çoklu seçim destekli -->
-        <form asp-action="Upload" enctype="multipart/form-data" method="post" id="imageUploadForm">
-            <input type="hidden" name="GuestName" value="Misafir" />
-            @Html.AntiForgeryToken()
-            
-            <div class="upload-zone" onclick="document.getElementById('photoInput').click()" id="uploadZone">
-                <i class="bi bi-camera-fill"></i>
-                <div class="upload-text">Yükle veya buraya sürükle: JPEG, JPG, PNG</div>
-                <div class="upload-subtext mt-1 text-muted small">Birden fazla fotoğraf seçebilirsiniz (en fazla 10)</div>
-                <input type="file" name="Photos" id="photoInput" accept="image/jpeg,image/jpg,image/png,.jpg,.jpeg,.png" multiple style="display: none;" onchange="handlePhotoSelect(event)">
+            @if (ev.AllowMessages)
+            {
+                <div class="mb-4">
+                    <label class="up-label" for="message">Mesajınız <span class="up-optional">(isteğe bağlı)</span></label>
+                    <textarea class="form-control" id="message" name="Message" rows="4" maxlength="@GuestEntry.MaxMessageLength"
+                              placeholder="Çifte güzel dileklerinizi yazın…" aria-describedby="messageHelp messageCounter">@Model.Message</textarea>
+                    <div class="d-flex justify-content-between gap-2 mt-1">
+                        <div id="messageHelp" class="form-text mt-0">Fotoğraf seçmeden yalnızca mesaj da gönderebilirsiniz.</div>
+                        <div id="messageCounter" class="up-counter text-nowrap">0 / @GuestEntry.MaxMessageLength</div>
+                    </div>
+                </div>
+            }
+
+            <div class="up-overall mb-3" id="overall" aria-live="polite">
+                <div class="d-flex justify-content-between small fw-semibold mb-1">
+                    <span id="overallText">Hazırlanıyor…</span>
+                    <span id="overallPercent">0%</span>
+                </div>
+                <div class="progress" role="progressbar" aria-label="Toplam yükleme ilerlemesi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="overallBar">
+                    <div class="progress-bar" style="width: 0%"></div>
+                </div>
             </div>
-            
-            <div id="selectedPreview" class="mt-3" style="display: none;">
-                <div class="d-flex flex-wrap gap-2 justify-content-center mb-2" id="previewContainer"></div>
-                <button type="button" class="btn btn-primary px-4" onclick="document.getElementById('imageUploadForm').requestSubmit()">
-                    <i class="bi bi-cloud-upload me-2"></i> Seçilenleri Yükle
-                </button>
-                <button type="button" class="btn btn-outline-secondary ms-2" onclick="clearSelection()">İptal</button>
+
+            <div class="alert alert-warning up-errors" id="errorBox" role="alert">
+                <div class="fw-bold" id="errorTitle"></div>
+                <ul id="errorList"></ul>
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    <button type="button" class="kw-btn kw-btn-sm gw-btn-event" id="retryAll"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Başarısızları tekrar dene</button>
+                    <a class="kw-btn kw-btn-sm kw-btn-outline d-none" id="continueLink" href="#">Devam et</a>
+                </div>
+            </div>
+
+            <button type="submit" class="kw-btn kw-btn-lg gw-btn-event up-submit" id="submitButton">
+                <i class="bi bi-send-fill" id="submitIcon" aria-hidden="true"></i><span id="submitText">Gönder</span>
+            </button>
+
+            <div class="up-note mt-3">
+                <i class="bi bi-shield-check" aria-hidden="true"></i>
+                <span>
+                    @if (ev.RequireModeration)
+                    {
+                        <text>Yüklediğiniz fotoğraflar ve mesajlar etkinlik sahibiyle paylaşılır; onaylandıktan sonra albümde ve etkinlik ekranında gösterilir.</text>
+                    }
+                    else
+                    {
+                        <text>Yüklediğiniz fotoğraflar ve mesajlar etkinlik sahibiyle paylaşılır; albümde ve etkinlik ekranında hemen gösterilir.</text>
+                    }
+                    Fotoğraflardaki konum ve cihaz bilgileri otomatik olarak silinir.
+                    <a asp-controller="Home" asp-action="Privacy">KVKK Aydınlatma Metni</a>
+                </span>
             </div>
         </form>
+    }
+</div>
 
-        <!-- Video Upload Form (Mock for now, sends to same endpoint but we filter client side) -->
-        <div class="upload-zone" onclick="alert('Video yükleme özelliği yakında!');">
-            <i class="bi bi-play-btn-fill"></i>
-            <div class="upload-text">Yükle veya buraya sürükle: MP4, MOV, AVI...</div>
-        </div>
-
-        <a href="#" class="message-link" onclick="document.getElementById('messageModal').style.display='block'">
-            <i class="bi bi-chat-text-fill"></i> Mesajını ilet
-        </a>
-        }
-    </div>
-
-    <div class="footer-note">
-        *Tek seferde en fazla 10 içerik yükleyebilirsiniz!
-    </div>
-    
-    <!-- Simple Message Modal -->
-    <div id="messageModal" class="modal" tabindex="-1" style="display: none; background: rgba(0,0,0,0.5);">
-      <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-          <div class="modal-header">
-            <h5 class="modal-title">Mesaj Bırak</h5>
-            <button type="button" class="btn-close" onclick="document.getElementById('messageModal').style.display='none'"></button>
-          </div>
-          <div class="modal-body">
-              <form asp-action="Upload" method="post">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="GuestName" value="Misafir" />
-                <div class="mb-3">
-                    <label class="form-label">Mesajınız</label>
-                    <textarea name="Message" class="form-control" rows="3" required></textarea>
-                </div>
-                <button type="submit" class="btn btn-primary w-100">Gönder</button>
-            </form>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
+@section Scripts {
     <script>
-        // Set GuestSessionId for both forms
-        $(document).ready(function() {
+        (function () {
+            'use strict';
+            var cfg = @Json.Serialize(clientConfig);
+            var form = document.getElementById('uploadForm');
+            if (!form) return;
+
+            var NAME_KEY = 'kw_guest_name';
+            var nameInput = document.getElementById('guestName');
+            var messageInput = document.getElementById('message');
+            var messageCounter = document.getElementById('messageCounter');
+            var photoInput = document.getElementById('photoInput');
+            var cameraInput = document.getElementById('cameraInput');
+            var cameraButton = document.getElementById('cameraButton');
+            var dropZone = document.getElementById('dropZone');
+            var list = document.getElementById('fileList');
+            var submitButton = document.getElementById('submitButton');
+            var submitText = document.getElementById('submitText');
+            var overall = document.getElementById('overall');
+            var overallText = document.getElementById('overallText');
+            var overallPercent = document.getElementById('overallPercent');
+            var overallBar = document.getElementById('overallBar');
+            var errorBox = document.getElementById('errorBox');
+            var errorTitle = document.getElementById('errorTitle');
+            var errorList = document.getElementById('errorList');
+            var retryAll = document.getElementById('retryAll');
+            var continueLink = document.getElementById('continueLink');
+            var remainingCount = document.getElementById('remainingCount');
+
             var gsid = getGuestSessionId();
-            $('form').each(function() {
-                if ($(this).find('input[name="GuestSessionId"]').length === 0) {
-                    $(this).append('<input type="hidden" name="GuestSessionId" value="' + gsid + '" />');
-                }
+            document.getElementById('guestSessionId').value = gsid;
+
+            var items = [];
+            var seq = 0;
+            var uploading = false;
+            var sentCount = 0;
+            var messageSent = false;
+
+            // ---------------------------------------------------------------
+            // İsim (tarayıcıda hatırlanır)
+            // ---------------------------------------------------------------
+            try {
+                if (!nameInput.value) nameInput.value = localStorage.getItem(NAME_KEY) || '';
+            } catch (e) { }
+            nameInput.addEventListener('input', function () {
+                nameInput.classList.remove('is-invalid');
+                try { localStorage.setItem(NAME_KEY, nameInput.value.trim()); } catch (e) { }
             });
-        });
 
-        function handlePhotoSelect(e) {
-            var input = e.target;
-            var files = input.files;
-            if (!files || files.length === 0) return;
+            // ---------------------------------------------------------------
+            // Mesaj sayacı
+            // ---------------------------------------------------------------
+            function updateCounter() {
+                if (!messageInput) return;
+                var len = messageInput.value.length;
+                messageCounter.textContent = len + ' / ' + cfg.maxMessageLength;
+                messageCounter.classList.toggle('is-near', len > cfg.maxMessageLength * 0.9);
+                updateSubmit();
+            }
+            if (messageInput) messageInput.addEventListener('input', updateCounter);
 
-            var container = document.getElementById('previewContainer');
-            var previewDiv = document.getElementById('selectedPreview');
-            container.innerHTML = '';
+            // ---------------------------------------------------------------
+            // Dosya seçimi, kamera, sürükle-bırak
+            // ---------------------------------------------------------------
+            if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+                cameraButton.classList.remove('d-none');
+            }
 
-            var max = Math.min(files.length, 10);
-            for (var i = 0; i < max; i++) {
-                var f = files[i];
-                var div = document.createElement('div');
-                div.className = 'preview-thumb';
+            function isImage(file) {
+                if (file.type) return /^image\//i.test(file.type);
+                return /\.(jpe?g|png|gif|webp|heic|heif)$/i.test(file.name || '');
+            }
+
+            function activeItems() { return items.filter(function (i) { return i.status !== 'done'; }); }
+            function capacity() {
+                var cap = cfg.maxFiles;
+                if (cfg.remaining !== null && cfg.remaining !== undefined) cap = Math.min(cap, cfg.remaining);
+                return cap;
+            }
+
+            function addFiles(fileList) {
+                if (uploading) return;
+                var files = Array.prototype.slice.call(fileList || []);
+                var notImage = 0, overCap = 0;
+                files.forEach(function (file) {
+                    if (!isImage(file)) { notImage++; return; }
+                    var duplicate = items.some(function (i) {
+                        return i.status !== 'done' && i.file.name === file.name && i.file.size === file.size && i.file.lastModified === file.lastModified;
+                    });
+                    if (duplicate) return;
+                    if (activeItems().length >= capacity()) { overCap++; return; }
+                    var item = { id: ++seq, file: file, status: 'queued', progress: 0, error: null, blob: null, url: null };
+                    items.push(item);
+                    renderItem(item);
+                });
+                if (notImage) kwToast(notImage === 1 ? 'Seçilen dosya bir fotoğraf değil.' : notImage + ' dosya fotoğraf olmadığı için eklenmedi.', 'warning');
+                if (overCap) {
+                    kwToast(capacity() < cfg.maxFiles
+                        ? 'Bu etkinlik için en fazla ' + capacity() + ' fotoğraf daha yükleyebilirsiniz.'
+                        : 'Tek seferde en fazla ' + cfg.maxFiles + ' fotoğraf gönderebilirsiniz.', 'warning', 5000);
+                }
+                hideErrors();
+                updateSubmit();
+            }
+
+            photoInput.addEventListener('change', function () { addFiles(photoInput.files); photoInput.value = ''; });
+            cameraInput.addEventListener('change', function () { addFiles(cameraInput.files); cameraInput.value = ''; });
+
+            ['dragenter', 'dragover'].forEach(function (type) {
+                dropZone.addEventListener(type, function (e) { e.preventDefault(); dropZone.classList.add('is-dragover'); });
+            });
+            ['dragleave', 'dragend'].forEach(function (type) {
+                dropZone.addEventListener(type, function (e) {
+                    if (!dropZone.contains(e.relatedTarget)) dropZone.classList.remove('is-dragover');
+                });
+            });
+            dropZone.addEventListener('drop', function (e) {
+                e.preventDefault();
+                dropZone.classList.remove('is-dragover');
+                if (e.dataTransfer) addFiles(e.dataTransfer.files);
+            });
+            // Bölge dışına bırakılan dosya tarayıcıda açılıp sayfadan çıkılmasın
+            window.addEventListener('dragover', function (e) { e.preventDefault(); });
+            window.addEventListener('drop', function (e) { e.preventDefault(); });
+
+            // ---------------------------------------------------------------
+            // Önizleme listesi
+            // ---------------------------------------------------------------
+            function icon(name) {
+                var i = document.createElement('i');
+                i.className = 'bi ' + name;
+                i.setAttribute('aria-hidden', 'true');
+                return i;
+            }
+
+            function renderItem(item) {
+                var li = document.createElement('li');
+                li.className = 'up-item';
+                li.dataset.id = item.id;
+
+                var fallback = document.createElement('span');
+                fallback.className = 'up-fallback';
+                fallback.appendChild(icon('bi-image'));
+                li.appendChild(fallback);
+
                 var img = document.createElement('img');
-                img.src = URL.createObjectURL(f);
-                img.alt = f.name;
-                div.appendChild(img);
-                container.appendChild(div);
+                img.alt = 'Seçilen fotoğraf: ' + item.file.name;
+                img.decoding = 'async';
+                item.url = URL.createObjectURL(item.file);
+                img.src = item.url;
+                img.onerror = function () { img.remove(); };
+                li.appendChild(img);
+
+                var remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'up-remove';
+                remove.setAttribute('aria-label', 'Fotoğrafı kaldır: ' + item.file.name);
+                remove.appendChild(icon('bi-x-lg'));
+                remove.addEventListener('click', function () { removeItem(item); });
+                li.appendChild(remove);
+
+                var bar = document.createElement('div');
+                bar.className = 'up-bar';
+                bar.appendChild(document.createElement('span'));
+                li.appendChild(bar);
+
+                var overlay = document.createElement('div');
+                overlay.className = 'up-overlay';
+                li.appendChild(overlay);
+
+                item.el = li;
+                list.appendChild(li);
+                updateItem(item);
             }
-            if (files.length > 10) {
-                var extra = document.createElement('div');
-                extra.className = 'preview-thumb preview-extra';
-                extra.textContent = '+' + (files.length - 10);
-                container.appendChild(extra);
+
+            function updateItem(item) {
+                if (!item.el) return;
+                item.el.dataset.status = item.status;
+                item.el.querySelector('.up-bar span').style.width = Math.round(item.progress * 100) + '%';
+                var overlay = item.el.querySelector('.up-overlay');
+                overlay.textContent = '';
+                if (item.status === 'done') {
+                    overlay.appendChild(icon('bi-check-circle-fill'));
+                    item.el.title = 'Gönderildi';
+                } else if (item.status === 'error') {
+                    var warn = icon('bi-exclamation-triangle-fill');
+                    var retry = document.createElement('button');
+                    retry.type = 'button';
+                    retry.className = 'up-retry';
+                    retry.textContent = 'Tekrar dene';
+                    retry.setAttribute('aria-label', 'Tekrar dene: ' + item.file.name);
+                    retry.addEventListener('click', function () { startUpload(); });
+                    overlay.appendChild(warn);
+                    overlay.appendChild(retry);
+                    item.el.title = item.error || '';
+                } else {
+                    item.el.removeAttribute('title');
+                }
             }
-            previewDiv.style.display = 'block';
-        }
-        function clearSelection() {
-            document.getElementById('photoInput').value = '';
-            document.getElementById('previewContainer').innerHTML = '';
-            document.getElementById('selectedPreview').style.display = 'none';
-        }
+
+            function removeItem(item) {
+                if (uploading) return;
+                items = items.filter(function (i) { return i !== item; });
+                if (item.url) URL.revokeObjectURL(item.url);
+                if (item.el) item.el.remove();
+                hideErrors();
+                updateSubmit();
+            }
+
+            function pendingItems() {
+                return items.filter(function (i) { return i.status === 'queued' || i.status === 'error'; });
+            }
+
+            function messageText() { return messageInput ? messageInput.value.trim() : ''; }
+
+            function updateSubmit() {
+                if (uploading) return;
+                var n = pendingItems().length;
+                var hasMessage = !!messageText() && !messageSent;
+                if (n > 0) submitText.textContent = n === 1 ? 'Fotoğrafı gönder' : n + ' fotoğrafı gönder';
+                else if (hasMessage) submitText.textContent = 'Mesajı gönder';
+                else submitText.textContent = 'Gönder';
+            }
+
+            function setBusy(busy) {
+                uploading = busy;
+                window.kwGuest.suppressToasts = busy;
+                submitButton.disabled = busy;
+                nameInput.readOnly = busy;
+                if (messageInput) messageInput.readOnly = busy;
+                photoInput.disabled = busy;
+                cameraInput.disabled = busy;
+                dropZone.setAttribute('aria-disabled', busy ? 'true' : 'false');
+                document.getElementById('submitIcon').className = busy ? 'spinner-border' : 'bi bi-send-fill';
+                if (busy) submitText.textContent = 'Gönderiliyor…'; else updateSubmit();
+            }
+
+            // ---------------------------------------------------------------
+            // İstemci tarafında küçültme (en fazla 2048px JPEG). Küçük JPEG ve GIF'ler olduğu gibi gönderilir.
+            // ---------------------------------------------------------------
+            var MAX_DIM = 2048;
+
+            function loadAsImage(file) {
+                return new Promise(function (resolve, reject) {
+                    var url = URL.createObjectURL(file);
+                    var img = new Image();
+                    img.onload = function () {
+                        resolve({ source: img, width: img.naturalWidth, height: img.naturalHeight, done: function () { URL.revokeObjectURL(url); } });
+                    };
+                    img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('decode')); };
+                    img.src = url;
+                });
+            }
+
+            function decode(file) {
+                if (window.createImageBitmap) {
+                    return createImageBitmap(file, { imageOrientation: 'from-image' })
+                        .then(function (bmp) { return { source: bmp, width: bmp.width, height: bmp.height, done: function () { if (bmp.close) bmp.close(); } }; })
+                        .catch(function () { return loadAsImage(file); });
+                }
+                return loadAsImage(file);
+            }
+
+            function resize(file) {
+                return decode(file).then(function (d) {
+                    var scale = Math.min(1, MAX_DIM / Math.max(d.width, d.height));
+                    var w = Math.max(1, Math.round(d.width * scale));
+                    var h = Math.max(1, Math.round(d.height * scale));
+                    var canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    var ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#fff';
+                    ctx.fillRect(0, 0, w, h);
+                    ctx.drawImage(d.source, 0, 0, w, h);
+                    d.done();
+                    return new Promise(function (resolve) {
+                        canvas.toBlob(function (blob) { canvas.width = canvas.height = 0; resolve(blob); }, 'image/jpeg', 0.86);
+                    });
+                });
+            }
+
+            function prepare(item) {
+                if (item.blob) return Promise.resolve(item.blob);
+                var file = item.file;
+                var type = (file.type || '').toLowerCase();
+                var smallJpeg = /jpe?g/.test(type) && file.size <= 1.5 * 1024 * 1024;
+                if (type === 'image/gif' || smallJpeg) {
+                    item.blob = file;
+                    return Promise.resolve(file);
+                }
+                return resize(file).then(function (blob) {
+                    item.blob = blob && (blob.size < file.size || file.size > cfg.maxBytes || !/jpe?g|png|webp/.test(type)) ? blob : file;
+                    return item.blob;
+                }).catch(function () {
+                    item.blob = file; // Tarayıcı çözemediyse sunucu dener (ve gerekirse anlaşılır hata döner)
+                    return file;
+                });
+            }
+
+            function uploadName(item) {
+                var base = (item.file.name || 'foto').replace(/\.[^.]+$/, '') || 'foto';
+                if (item.blob !== item.file) return base + '.jpg';
+                return item.file.name || 'foto.jpg';
+            }
+
+            // ---------------------------------------------------------------
+            // Gönderim (fotoğraf başına bir istek → dosya başına ilerleme ve yeniden deneme)
+            // ---------------------------------------------------------------
+            function errorFor(status, data) {
+                if (data && data.error) return data.error;
+                if (status === 0) return 'Bağlantı hatası. İnternet bağlantınızı kontrol edip tekrar deneyin.';
+                if (status === 413) return 'Dosya çok büyük. En fazla ' + Math.round(cfg.maxBytes / 1048576) + ' MB yüklenebilir.';
+                if (status === 429) return 'Çok fazla istek gönderildi. Lütfen biraz bekleyip tekrar deneyin.';
+                if (status === 400) return 'Oturum süresi dolmuş olabilir. Sayfayı yenileyip tekrar deneyin.';
+                return 'Yükleme başarısız oldu. Lütfen tekrar deneyin.';
+            }
+
+            function parseJson(text) { try { return JSON.parse(text); } catch (e) { return null; } }
+
+            function sendPhoto(item, includeMessage) {
+                return new Promise(function (resolve) {
+                    var fd = new FormData();
+                    fd.append('Photo', item.blob, uploadName(item));
+                    fd.append('GuestName', nameInput.value.trim());
+                    fd.append('GuestSessionId', gsid);
+                    if (includeMessage) fd.append('Message', messageText());
+
+                    var xhr = new XMLHttpRequest();
+                    xhr.open('POST', cfg.uploadUrl);
+                    xhr.setRequestHeader('RequestVerificationToken', kwAntiforgeryToken());
+                    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                    xhr.setRequestHeader('X-Guest-Session', gsid);
+                    xhr.timeout = 180000;
+                    xhr.upload.onprogress = function (e) {
+                        if (e.lengthComputable) { item.progress = e.loaded / e.total * 0.95; updateItem(item); updateOverall(); }
+                    };
+                    xhr.onload = function () {
+                        var data = parseJson(xhr.responseText);
+                        if (xhr.status >= 200 && xhr.status < 300 && data && data.success) resolve({ ok: true, data: data });
+                        else resolve({ ok: false, status: xhr.status, data: data, error: errorFor(xhr.status, data) });
+                    };
+                    xhr.onerror = function () { resolve({ ok: false, status: 0, data: null, error: errorFor(0, null) }); };
+                    xhr.ontimeout = function () { resolve({ ok: false, status: 0, data: null, error: 'Yükleme zaman aşımına uğradı. Lütfen tekrar deneyin.' }); };
+                    xhr.send(fd);
+                });
+            }
+
+            var batch = [];
+            function updateOverall() {
+                if (!batch.length) return;
+                var sum = batch.reduce(function (acc, i) {
+                    return acc + (i.status === 'done' || i.status === 'error' ? 1 : i.progress);
+                }, 0);
+                var pct = Math.round(sum / batch.length * 100);
+                var done = batch.filter(function (i) { return i.status === 'done'; }).length;
+                overallText.textContent = done + ' / ' + batch.length + ' fotoğraf gönderildi';
+                overallPercent.textContent = pct + '%';
+                overallBar.setAttribute('aria-valuenow', pct);
+                overallBar.querySelector('.progress-bar').style.width = pct + '%';
+            }
+
+            function successUrl(failed) {
+                return cfg.successUrl + '?n=' + sentCount + '&m=' + (messageSent ? 1 : 0) + (failed ? '&f=' + failed : '');
+            }
+
+            function finishSuccess() {
+                window.kwGuest.markUploaded();
+                window.removeEventListener('beforeunload', onBeforeUnload);
+                window.location.href = successUrl(0);
+            }
+
+            function hideErrors() { errorBox.classList.remove('is-visible'); }
+
+            function showErrors(failed) {
+                errorList.textContent = '';
+                failed.forEach(function (i) {
+                    var li = document.createElement('li');
+                    li.textContent = (i.file.name || 'Fotoğraf') + ': ' + (i.error || 'Gönderilemedi');
+                    errorList.appendChild(li);
+                });
+                errorTitle.textContent = sentCount > 0
+                    ? sentCount + ' fotoğraf gönderildi, ' + failed.length + ' fotoğraf gönderilemedi.'
+                    : (failed.length === 1 ? 'Fotoğraf gönderilemedi.' : failed.length + ' fotoğraf gönderilemedi.');
+                var canRetry = failed.some(function (i) { return !i.fatal; });
+                retryAll.classList.toggle('d-none', !canRetry);
+                continueLink.classList.toggle('d-none', sentCount === 0);
+                continueLink.href = successUrl(failed.length);
+                errorBox.classList.add('is-visible');
+                errorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+
+            function onBeforeUnload(e) {
+                if (!uploading) return;
+                e.preventDefault();
+                e.returnValue = '';
+            }
+            window.addEventListener('beforeunload', onBeforeUnload);
+
+            function validate() {
+                var name = nameInput.value.trim();
+                if (!name) {
+                    nameInput.classList.add('is-invalid');
+                    nameInput.focus();
+                    kwToast('Lütfen adınızı yazın.', 'warning');
+                    return false;
+                }
+                if (messageInput && messageInput.value.length > cfg.maxMessageLength) {
+                    kwToast('Mesajınız en fazla ' + cfg.maxMessageLength + ' karakter olabilir.', 'warning');
+                    messageInput.focus();
+                    return false;
+                }
+                if (!pendingItems().length && !(messageText() && !messageSent)) {
+                    kwToast(cfg.allowMessages ? 'Lütfen fotoğraf seçin veya bir mesaj yazın.' : 'Lütfen en az bir fotoğraf seçin.', 'warning');
+                    return false;
+                }
+                return true;
+            }
+
+            async function sendMessageOnly() {
+                var fd = new FormData();
+                fd.append('GuestName', nameInput.value.trim());
+                fd.append('GuestSessionId', gsid);
+                fd.append('Message', messageText());
+                try {
+                    var res = await kwFetch(cfg.messageUrl, { method: 'POST', body: fd });
+                    var data = parseJson(await res.text());
+                    if (res.ok && data && data.success) {
+                        messageSent = true;
+                        finishSuccess();
+                        return;
+                    }
+                    kwToast(errorFor(res.status, data), 'error', 6000);
+                } catch (e) {
+                    kwToast(errorFor(0, null), 'error', 6000);
+                }
+                setBusy(false);
+            }
+
+            async function startUpload() {
+                if (uploading || !validate()) return;
+                hideErrors();
+                setBusy(true);
+
+                var queue = pendingItems();
+                if (!queue.length) { await sendMessageOnly(); return; }
+
+                batch = queue.slice();
+                queue.forEach(function (i) { i.status = 'queued'; i.progress = 0; i.error = null; i.fatal = false; updateItem(i); });
+                overall.classList.add('is-visible');
+                updateOverall();
+
+                var stopReason = null;
+                for (var k = 0; k < queue.length; k++) {
+                    var item = queue[k];
+                    if (stopReason) { item.status = 'error'; item.error = stopReason; item.fatal = true; updateItem(item); continue; }
+
+                    item.status = 'processing';
+                    item.progress = 0.02;
+                    updateItem(item);
+                    await prepare(item);
+
+                    item.status = 'uploading';
+                    updateItem(item);
+                    var includeMessage = !!messageText() && !messageSent;
+                    var result = await sendPhoto(item, includeMessage);
+
+                    if (result.ok) {
+                        item.status = 'done';
+                        item.progress = 1;
+                        sentCount++;
+                        if (includeMessage) messageSent = true;
+                        if (result.data.remaining !== null && result.data.remaining !== undefined) {
+                            cfg.remaining = result.data.remaining;
+                            if (remainingCount) remainingCount.textContent = cfg.remaining;
+                        }
+                        window.kwGuest.markUploaded();
+                    } else {
+                        item.status = 'error';
+                        item.error = result.error;
+                        // Limit doldu / süre bitti: kalanları göndermeye çalışmanın anlamı yok
+                        if (result.status === 403 || (result.data && result.data.remaining === 0)) {
+                            item.fatal = true;
+                            stopReason = result.error;
+                        }
+                    }
+                    updateItem(item);
+                    updateOverall();
+                }
+
+                var failed = queue.filter(function (i) { return i.status === 'error'; });
+                if (!failed.length) {
+                    // Fotoğraf hatasız gitti ama mesaj eklenemediyse (olmaz) yine de başarı sayfasına geçilir
+                    finishSuccess();
+                    return;
+                }
+                setBusy(false);
+                showErrors(failed);
+            }
+
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                startUpload();
+            });
+            retryAll.addEventListener('click', function () { startUpload(); });
+
+            updateCounter();
+            updateSubmit();
+        })();
     </script>
-</body>
-</html>
+}

@@ -1,0 +1,99 @@
+@using dugunsalonu.ViewModels
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
+    Layout = "~/Views/Shared/_LegalLayout.cshtml";
+    ViewData["Title"] = "Mesafeli Satış Sözleşmesi";
+    ViewData["Description"] = "KarWed ücretli planlarının satın alınmasına ilişkin ön bilgilendirme, mesafeli satış sözleşmesi ve cayma hakkı bilgileri.";
+    ViewData["Lead"] = "Ön bilgilendirme formu ve mesafeli satış sözleşmesi (6502 sayılı Tüketicinin Korunması Hakkında Kanun ve Mesafeli Sözleşmeler Yönetmeliği).";
+    ViewData["Updated"] = "10 Aralık 2026";
+    var supportEmail = Configuration["App:SupportEmail"] ?? "destek@karwed.com";
+    var simulation = Configuration.GetValue<bool>("Payments:SimulationEnabled");
+    var refundMail = $"mailto:{supportEmail}?subject={Uri.EscapeDataString("İade Talebi")}";
+}
+<!-- Bu metinler örnek niteliğindedir; yayına almadan önce hukuki danışmanlık alın. Satıcının ticaret unvanı, MERSİS numarası, açık adresi, telefonu ve KEP adresi eklenmelidir. -->
+
+@if (simulation)
+{
+    <div class="kw-demo-banner mb-4" role="note">
+        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+        Online ödeme altyapımız şu an test (demo) modundadır; bu modda gerçek ödeme alınmaz ve satış sözleşmesi kurulmaz.
+    </div>
+}
+
+<h2 id="taraflar">1. Taraflar</h2>
+<p>
+    <strong>Satıcı (Hizmet Sağlayıcı):</strong> KarWed — E-posta: <a href="mailto:@supportEmail">@supportEmail</a><br />
+    <strong>Alıcı:</strong> KarWed'de hesap oluşturarak ücretli plan satın alan kişi. Alıcının iletişim bilgisi olarak hesabına kayıtlı
+    e-posta adresi esas alınır.
+</p>
+
+<h2 id="konu">2. Sözleşmenin konusu</h2>
+<p>
+    Bu sözleşmenin konusu, Alıcı'nın KarWed internet sitesi üzerinden elektronik ortamda satın aldığı dijital hizmetin (ücretli plan)
+    nitelikleri, satış bedeli, ifası ve tarafların hak ve yükümlülükleridir.
+</p>
+
+<h2 id="hizmet">3. Hizmetin temel nitelikleri ve bedeli</h2>
+<div class="table-responsive">
+    <table>
+        <thead>
+            <tr>
+                <th scope="col">Plan</th>
+                <th scope="col">Toplam bedel</th>
+                <th scope="col">Kapsam</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var plan in PlanConfig.PaidPlans)
+            {
+                <tr>
+                    <td>@PlanConfig.DisplayName(plan)</td>
+                    <td>@PlanConfig.GetPrice(plan) TL</td>
+                    <td>
+                        Tek bir etkinlik için @PlanConfig.GetUploadLimit(plan).ToLower(new System.Globalization.CultureInfo("tr-TR")) fotoğraf ve mesaj yükleme,
+                        etkinlikten sonra @PlanConfig.GetUploadDays(plan) gün yükleme süresi ve @PlanConfig.GetStorageDays(plan) gün saklama
+                        @if (plan == "SalonBusiness")
+                        {
+                            <text>; misafir sayfalarında salon/firma logosu ve adı</text>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+<p class="mt-3">
+    Bedel tek seferliktir; abonelik veya otomatik yenileme yoktur. Ödeme, banka/kredi kartı ile ve sipariş anında peşin olarak alınır.
+</p>
+
+<h2 id="ifa">4. Hizmetin ifası (teslimat)</h2>
+<p>
+    Hizmet fiziksel teslimat gerektirmez. Ödemenin onaylanmasının ardından plan, Alıcı'nın ödeme sırasında seçtiği etkinliğe
+    <strong>anında</strong> tanımlanır. Alıcı'nın henüz etkinliği yoksa plan, oluşturacağı ilk etkinliğe otomatik olarak tanımlanır.
+    Bir ödeme yalnızca tek bir etkinliğe uygulanır.
+</p>
+
+<h2 id="cayma">5. Cayma hakkı</h2>
+<p>
+    Mesafeli Sözleşmeler Yönetmeliği'nin 15. maddesinin (1) fıkrasının (ğ) bendi uyarınca, <strong>elektronik ortamda anında ifa edilen
+    hizmetlerde cayma hakkı bulunmamaktadır</strong>. Alıcı, ödeme adımında bu sözleşmeyi onaylayarak hizmetin ifasına derhâl
+    başlanmasını kabul ettiğini ve bu nedenle cayma hakkını kaybedeceğini bildiğini beyan eder.
+</p>
+<p>
+    Bununla birlikte, planın tanımlandığı etkinliğe henüz hiç misafir yüklemesi yapılmamışsa, satın alma tarihinden itibaren 14 gün
+    içinde <a href="@refundMail">@supportEmail</a> adresine yazarak iade talep edebilirsiniz. Uygun bulunan iadeler, ödemenin yapıldığı
+    karta 14 gün içinde gerçekleştirilir.
+</p>
+
+<h2 id="sikayet">6. Şikâyet ve uyuşmazlıklar</h2>
+<p>
+    Talep ve şikâyetlerinizi <a href="mailto:@supportEmail">@supportEmail</a> adresine iletebilirsiniz. Uyuşmazlıklarda, Ticaret
+    Bakanlığı'nca her yıl belirlenen parasal sınırlar dâhilinde Alıcı'nın yerleşim yerindeki veya işlemin yapıldığı yerdeki Tüketici
+    Hakem Heyetleri, bu sınırları aşan durumlarda Tüketici Mahkemeleri yetkilidir.
+</p>
+
+<h2 id="yururluk">7. Yürürlük</h2>
+<p class="mb-0">
+    Alıcı, ödeme sayfasında bu sözleşmeyi ve <a asp-controller="Home" asp-action="Terms">Kullanım Koşulları</a>'nı okuyup onayladığında
+    sözleşme kurulmuş sayılır. Sözleşme ve ödeme kaydı KarWed tarafından saklanır; Alıcı sözleşmenin güncel hâline bu sayfadan her zaman ulaşabilir.
+</p>

@@ -1,112 +1,406 @@
-@model IEnumerable<dugunsalonu.Models.GuestEntry>
+@model AdminAlbumViewModel
 @{
-    ViewData["Title"] = "Dijital Albüm";
-    Layout = "~/Views/Shared/_DashboardLayout.cshtml";
+    ViewData["Title"] = "Albüm";
+    var tr = CultureInfo.GetCultureInfo("tr-TR");
+    var evt = Model.Event;
+    var hasItems = Model.Items.Count > 0;
 }
 
-<style>
-    .gallery-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 2rem;
-    }
+@section Styles {
+    <style>
+        .kw-filter { display: inline-flex; background: #fff; border: 1px solid var(--kw-border); border-radius: 999px; padding: 4px; gap: 2px; flex-wrap: wrap; }
+        .kw-filter button { border: 0; background: transparent; border-radius: 999px; padding: .4rem .9rem; font-weight: 600; font-size: .88rem; color: var(--kw-muted); }
+        .kw-filter button[aria-pressed="true"] { background: var(--kw-gradient); color: #fff; }
+        .kw-filter .count { opacity: .8; font-weight: 500; margin-left: .25rem; }
+        .kw-album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .85rem; }
+        @@media (max-width: 575.98px) { .kw-album-grid { grid-template-columns: repeat(2, 1fr); gap: .5rem; } }
+        .kw-tile { position: relative; aspect-ratio: 1; border-radius: var(--kw-radius); overflow: hidden; background: #ece9f5; box-shadow: var(--kw-shadow-sm); transition: opacity .2s ease, transform .2s ease; }
+        .kw-tile.kw-leaving { opacity: 0; transform: scale(.95); }
+        .kw-tile.kw-entering { animation: kw-tile-in .35s ease-out; }
+        @@keyframes kw-tile-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+        .kw-tile-open { display: block; width: 100%; height: 100%; border: 0; padding: 0; background: transparent; cursor: zoom-in; }
+        .kw-tile-open img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s ease; }
+        .kw-tile:hover .kw-tile-open img { transform: scale(1.04); }
+        .kw-tile-msg { cursor: pointer; text-align: left; padding: 1rem 1rem 2.6rem; background: linear-gradient(135deg, rgba(102,126,234,.16), rgba(118,75,162,.2)); color: var(--kw-text); display: flex; flex-direction: column; gap: .35rem; }
+        .kw-tile-msg .bi { font-size: 1.4rem; color: var(--kw-primary); }
+        .kw-tile-text { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; font-size: .92rem; line-height: 1.4; overflow-wrap: anywhere; }
+        .kw-tile-meta { position: absolute; left: 0; right: 0; bottom: 0; padding: 1.4rem .7rem .55rem; background: linear-gradient(to top, rgba(17,15,28,.75), transparent); color: #fff; font-size: .8rem; display: flex; justify-content: space-between; gap: .5rem; pointer-events: none; }
+        .kw-tile-meta .name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .kw-tile-tools { position: absolute; top: .45rem; right: .45rem; display: flex; gap: .35rem; opacity: 0; transition: opacity .15s ease; }
+        .kw-tile:hover .kw-tile-tools, .kw-tile:focus-within .kw-tile-tools { opacity: 1; }
+        @@media (hover: none) { .kw-tile-tools { opacity: 1; } }
+        .kw-tool { width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(255,255,255,.92); color: var(--kw-dark); display: inline-flex; align-items: center; justify-content: center; box-shadow: var(--kw-shadow-sm); text-decoration: none; }
+        .kw-tool:hover { background: #fff; color: var(--kw-primary); }
+        .kw-tool-danger:hover { color: var(--kw-danger); }
+        .kw-tile[hidden] { display: none; }
 
-    .gallery-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-        gap: 20px;
-    }
+        /* Lightbox */
+        #kwLightbox .modal-content { background: #0f0e17; color: #fff; border: 0; }
+        #kwLightbox .modal-header { border: 0; gap: .5rem; }
+        #kwLightbox .kw-lb-stage { position: relative; display: flex; align-items: center; justify-content: center; min-height: 60vh; touch-action: pan-y; user-select: none; }
+        #kwLightbox .kw-lb-stage img { max-width: 100%; max-height: calc(100vh - 210px); object-fit: contain; border-radius: 8px; }
+        #kwLightbox .kw-lb-msg { max-width: 640px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: var(--kw-radius-lg); padding: 2rem; font-size: clamp(1.05rem, 2.4vw, 1.4rem); line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+        #kwLightbox .kw-lb-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border-radius: 50%; border: 0; background: rgba(255,255,255,.14); color: #fff; font-size: 1.4rem; display: flex; align-items: center; justify-content: center; }
+        #kwLightbox .kw-lb-nav:hover { background: rgba(255,255,255,.26); }
+        #kwLightbox .kw-lb-prev { left: .5rem; }
+        #kwLightbox .kw-lb-next { right: .5rem; }
+        #kwLightbox .kw-lb-caption { color: rgba(255,255,255,.85); white-space: pre-line; overflow-wrap: anywhere; }
+        #kwLightbox .kw-tool { background: rgba(255,255,255,.14); color: #fff; }
+        #kwLightbox .kw-tool:hover { background: rgba(255,255,255,.26); color: #fff; }
+    </style>
+}
 
-    .gallery-item {
-        position: relative;
-        border-radius: 12px;
-        overflow: hidden;
-        aspect-ratio: 1;
-        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-        transition: transform 0.2s;
-        cursor: pointer;
-    }
+@Html.AntiForgeryToken()
 
-    .gallery-item:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 8px 15px rgba(0,0,0,0.2);
-    }
-
-    .gallery-item img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-    }
-
-    .gallery-overlay {
-        position: absolute;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        background: linear-gradient(to top, rgba(0,0,0,0.7), transparent);
-        padding: 10px;
-        color: white;
-        opacity: 0;
-        transition: opacity 0.2s;
-    }
-
-    .gallery-item:hover .gallery-overlay {
-        opacity: 1;
-    }
-
-    .guest-name {
-        font-weight: 600;
-        font-size: 0.9rem;
-    }
-
-    .upload-time {
-        font-size: 0.75rem;
-        opacity: 0.8;
-    }
-    
-    .empty-state {
-        text-align: center;
-        padding: 3rem;
-        color: #888;
-    }
-</style>
-
-<div class="gallery-header">
+<div class="kw-page-head">
     <div>
-        <h2 class="fw-bold mb-1">Dijital Albüm</h2>
-        <p class="text-muted mb-0">Etkinliğinde paylaşılan tüm anılar burada.</p>
+        <h2>Albüm</h2>
+        <p class="kw-sub">Yayındaki tüm fotoğraf ve mesajlar · <span id="album-total">@Model.Items.Count</span> içerik</p>
     </div>
-    <div>
-        <button class="btn btn-outline-primary me-2">
-            <i class="bi bi-filter"></i> Filtrele
-        </button>
-        <button class="btn btn-primary">
-            <i class="bi bi-download"></i> Tümünü İndir
-        </button>
+    <div class="kw-actions">
+        <a asp-action="DownloadAllPhotos" asp-route-id="@evt.Id" class="kw-btn kw-btn-primary kw-btn-sm @(hasItems ? "" : "disabled")" id="btn-zip" aria-disabled="@(hasItems ? "false" : "true")">
+            <i class="bi bi-file-earmark-zip" aria-hidden="true"></i> ZIP indir
+        </a>
+        <a href="@Model.SlideshowUrl" target="_blank" rel="noopener" class="kw-btn kw-btn-outline kw-btn-sm"><i class="bi bi-display" aria-hidden="true"></i> Slayt gösterisi</a>
+        <a href="@Model.GuestUrl" target="_blank" rel="noopener" class="kw-btn kw-btn-outline kw-btn-sm"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Misafir albümü</a>
     </div>
 </div>
 
-@if (!Model.Any())
+@if (Model.StorageExpired)
 {
-    <div class="empty-state">
-        <div class="display-1 mb-3"><i class="bi bi-images"></i></div>
-        <h4>Henüz hiç fotoğraf yok.</h4>
-        <p>Misafirlerin fotoğraf yüklediğinde burada görünecek.</p>
+    <div class="alert alert-danger d-flex gap-2 align-items-start" role="alert">
+        <i class="bi bi-hourglass-bottom fs-5" aria-hidden="true"></i>
+        <div><strong>Saklama süresi @Model.StorageEndDate.ToString("d MMMM yyyy", tr) tarihinde doldu.</strong> Misafirler albümü artık göremiyor. Anılarını ZIP olarak indirip saklamayı unutma.</div>
     </div>
 }
-else
+@if (Model.PendingCount > 0)
 {
-    <div class="gallery-grid">
-        @foreach (var item in Model)
-        {
-            <div class="gallery-item">
-                <img src="@item.PhotoPath" alt="Guest Photo" loading="lazy">
-                <div class="gallery-overlay">
-                    <div class="guest-name">@(!string.IsNullOrEmpty(item.GuestName) ? item.GuestName : "Misafir")</div>
-                    <div class="upload-time">@item.UploadedAt.ToString("HH:mm")</div>
+    <div class="alert alert-warning d-flex gap-2 align-items-center flex-wrap" role="note">
+        <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+        <span><strong data-kw-pending>@Model.PendingCount</strong> içerik onayını bekliyor; onaylananlar burada görünür.</span>
+        <a asp-action="Moderation" asp-route-id="@evt.Id" class="ms-auto fw-semibold">Moderasyona git</a>
+    </div>
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="kw-filter" role="group" aria-label="İçerik filtresi">
+        <button type="button" data-filter="all" aria-pressed="true">Tümü<span class="count" id="count-all">@Model.Items.Count</span></button>
+        <button type="button" data-filter="photo" aria-pressed="false">Fotoğraflar<span class="count" id="count-photo">@Model.PhotoCount</span></button>
+        <button type="button" data-filter="message" aria-pressed="false">Mesajlar<span class="count" id="count-message">@Model.MessageCount</span></button>
+    </div>
+    <span class="small text-muted"><i class="bi bi-broadcast me-1" aria-hidden="true"></i>Yeni onaylananlar otomatik eklenir.</span>
+</div>
+
+<div class="kw-album-grid" id="album-grid">
+    @foreach (var item in Model.Items)
+    {
+        var who = string.IsNullOrWhiteSpace(item.GuestName) ? "Misafir" : item.GuestName.Trim();
+        var hasPhoto = !string.IsNullOrEmpty(item.PhotoPath);
+        var time = item.UploadedAt.ToString("d MMM HH:mm", tr);
+        var fileName = hasPhoto ? $"{evt.Slug}-{item.UploadedAt:yyyyMMdd-HHmmss}{System.IO.Path.GetExtension(item.PhotoPath)}" : null;
+        <div class="kw-tile" data-id="@item.Id" data-kind="@(hasPhoto ? "photo" : "message")" data-photo="@item.PhotoPath" data-name="@who" data-time="@time" data-message="@item.Message" data-file="@fileName">
+            @if (hasPhoto)
+            {
+                <button type="button" class="kw-tile-open" data-open aria-label="@who tarafından paylaşılan fotoğrafı aç">
+                    <img src="@item.DisplayThumb" alt="@who tarafından paylaşılan fotoğraf" loading="lazy" />
+                </button>
+            }
+            else
+            {
+                <button type="button" class="kw-tile-open kw-tile-msg" data-open aria-label="@who tarafından yazılan mesajı aç">
+                    <i class="bi bi-chat-quote" aria-hidden="true"></i>
+                    <span class="kw-tile-text">@item.Message</span>
+                </button>
+            }
+            <div class="kw-tile-meta"><span class="name">@who</span><span>@item.UploadedAt.ToString("HH:mm", tr)</span></div>
+            <div class="kw-tile-tools">
+                @if (hasPhoto)
+                {
+                    <a class="kw-tool" href="@item.PhotoPath" download="@fileName" aria-label="Fotoğrafı indir" title="İndir"><i class="bi bi-download" aria-hidden="true"></i></a>
+                }
+                <button type="button" class="kw-tool kw-tool-danger" data-delete aria-label="Albümden sil" title="Sil"><i class="bi bi-trash" aria-hidden="true"></i></button>
+            </div>
+        </div>
+    }
+</div>
+
+<div id="album-empty" class="kw-card kw-empty" hidden="@hasItems">
+    <i class="bi bi-images" aria-hidden="true"></i>
+    <h3 class="h5 fw-bold text-dark">Albüm henüz boş</h3>
+    <p class="mb-3">Misafirlerin paylaştığı ve senin onayladığın fotoğraf ve mesajlar burada toplanır.</p>
+    <div class="kw-actions justify-content-center">
+        <a asp-action="Index" asp-route-id="@evt.Id" class="kw-btn kw-btn-outline kw-btn-sm"><i class="bi bi-qr-code" aria-hidden="true"></i> QR kodu paylaş</a>
+        <a asp-action="Moderation" asp-route-id="@evt.Id" class="kw-btn kw-btn-outline kw-btn-sm"><i class="bi bi-shield-check" aria-hidden="true"></i> Moderasyon</a>
+    </div>
+</div>
+<p id="filter-empty" class="kw-empty py-4" hidden>Bu filtrede içerik yok.</p>
+
+@* Lightbox *@
+<div class="modal fade" id="kwLightbox" tabindex="-1" aria-labelledby="kwLbTitle" aria-hidden="true">
+    <div class="modal-dialog modal-fullscreen">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h2 class="h6 mb-0 fw-bold text-truncate" id="kwLbTitle"></h2>
+                    <small class="text-white-50" id="kwLbMeta"></small>
+                </div>
+                <div class="ms-auto d-flex gap-2 align-items-center">
+                    <a class="kw-tool" id="kwLbDownload" href="#" download aria-label="Fotoğrafı indir" title="İndir"><i class="bi bi-download" aria-hidden="true"></i></a>
+                    <button type="button" class="kw-tool" id="kwLbDelete" aria-label="Albümden sil" title="Sil"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                    <button type="button" class="kw-tool" data-bs-dismiss="modal" aria-label="Kapat" title="Kapat (Esc)"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                 </div>
             </div>
-        }
+            <div class="modal-body d-flex flex-column">
+                <div class="kw-lb-stage flex-grow-1" id="kwLbStage">
+                    <img id="kwLbImg" alt="" hidden />
+                    <div class="kw-lb-msg" id="kwLbMsg" hidden></div>
+                    <button type="button" class="kw-lb-nav kw-lb-prev" id="kwLbPrev" aria-label="Önceki"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+                    <button type="button" class="kw-lb-nav kw-lb-next" id="kwLbNext" aria-label="Sonraki"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+                </div>
+                <p class="kw-lb-caption text-center mt-3 mb-0" id="kwLbCaption" hidden></p>
+            </div>
+        </div>
     </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var slug = @Json.Serialize(evt.Slug);
+            var grid = document.getElementById('album-grid');
+            var emptyAll = document.getElementById('album-empty');
+            var emptyFilter = document.getElementById('filter-empty');
+            var zipBtn = document.getElementById('btn-zip');
+            var filter = 'all';
+            var current = null;
+            var deleting = new Set();
+
+            var lbEl = document.getElementById('kwLightbox');
+            var lb = bootstrap.Modal.getOrCreateInstance(lbEl);
+            var lbImg = document.getElementById('kwLbImg');
+            var lbMsg = document.getElementById('kwLbMsg');
+            var lbCaption = document.getElementById('kwLbCaption');
+            var lbTitle = document.getElementById('kwLbTitle');
+            var lbMeta = document.getElementById('kwLbMeta');
+            var lbDownload = document.getElementById('kwLbDownload');
+
+            function tiles() { return Array.prototype.slice.call(grid.querySelectorAll('.kw-tile:not(.kw-leaving)')); }
+            function visibleTiles() { return tiles().filter(function (t) { return !t.hidden; }); }
+            function findTile(id) { return tiles().filter(function (t) { return t.getAttribute('data-id') === id; })[0] || null; }
+
+            function updateCounts() {
+                var all = tiles();
+                var photos = all.filter(function (t) { return t.getAttribute('data-kind') === 'photo'; }).length;
+                document.getElementById('count-all').textContent = all.length;
+                document.getElementById('count-photo').textContent = photos;
+                document.getElementById('count-message').textContent = all.length - photos;
+                document.getElementById('album-total').textContent = all.length;
+                emptyAll.hidden = all.length > 0;
+                emptyFilter.hidden = all.length === 0 || visibleTiles().length > 0;
+                zipBtn.classList.toggle('disabled', all.length === 0);
+                zipBtn.setAttribute('aria-disabled', all.length === 0 ? 'true' : 'false');
+            }
+
+            function applyFilter() {
+                tiles().forEach(function (t) { t.hidden = filter !== 'all' && t.getAttribute('data-kind') !== filter; });
+                document.querySelectorAll('[data-filter]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-filter') === filter ? 'true' : 'false'); });
+                updateCounts();
+            }
+
+            // ---- Lightbox ----
+            function show(tile) {
+                current = tile;
+                var name = tile.getAttribute('data-name') || 'Misafir';
+                var photo = tile.getAttribute('data-photo');
+                var message = tile.getAttribute('data-message') || '';
+                var list = visibleTiles();
+                var index = list.indexOf(tile);
+                lbTitle.textContent = name;
+                lbMeta.textContent = (tile.getAttribute('data-time') || '') + (list.length > 1 ? ' · ' + (index + 1) + ' / ' + list.length : '');
+                if (photo) {
+                    lbImg.hidden = false;
+                    lbImg.src = photo;
+                    lbImg.alt = name + ' tarafından paylaşılan fotoğraf';
+                    lbMsg.hidden = true;
+                    lbCaption.hidden = !message;
+                    lbCaption.textContent = message;
+                    lbDownload.hidden = false;
+                    lbDownload.href = photo;
+                    lbDownload.setAttribute('download', tile.getAttribute('data-file') || '');
+                } else {
+                    lbImg.hidden = true;
+                    lbImg.removeAttribute('src');
+                    lbMsg.hidden = false;
+                    lbMsg.textContent = message;
+                    lbCaption.hidden = true;
+                    lbDownload.hidden = true;
+                }
+                var multi = list.length > 1;
+                document.getElementById('kwLbPrev').hidden = !multi;
+                document.getElementById('kwLbNext').hidden = !multi;
+            }
+            function step(delta) {
+                var list = visibleTiles();
+                if (!current || list.length < 2) return;
+                var i = list.indexOf(current);
+                show(list[(i + delta + list.length) % list.length]);
+            }
+            document.getElementById('kwLbPrev').addEventListener('click', function () { step(-1); });
+            document.getElementById('kwLbNext').addEventListener('click', function () { step(1); });
+            lbEl.addEventListener('keydown', function (e) {
+                if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+                else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+            });
+            var touchX = null;
+            var stage = document.getElementById('kwLbStage');
+            stage.addEventListener('touchstart', function (e) { touchX = e.changedTouches[0].clientX; }, { passive: true });
+            stage.addEventListener('touchend', function (e) {
+                if (touchX === null) return;
+                var dx = e.changedTouches[0].clientX - touchX;
+                touchX = null;
+                if (Math.abs(dx) > 50) step(dx > 0 ? -1 : 1);
+            }, { passive: true });
+            lbEl.addEventListener('hidden.bs.modal', function () {
+                lbImg.removeAttribute('src');
+                if (current) {
+                    var btn = current.querySelector('[data-open]');
+                    if (btn) btn.focus();
+                }
+                current = null;
+            });
+            document.getElementById('kwLbDelete').addEventListener('click', function () { if (current) remove(current); });
+
+            // ---- Silme ----
+            function dropTile(tile) {
+                if (!tile || tile.classList.contains('kw-leaving')) return;
+                if (current === tile) {
+                    var list = visibleTiles();
+                    if (list.length > 1) {
+                        var i = list.indexOf(tile);
+                        show(list[(i + 1) % list.length]);
+                    } else {
+                        lb.hide();
+                    }
+                }
+                tile.classList.add('kw-leaving');
+                setTimeout(function () { tile.remove(); updateCounts(); }, 220);
+                updateCounts();
+            }
+            function remove(tile) {
+                var id = tile.getAttribute('data-id');
+                if (deleting.has(id)) return;
+                var isPhoto = tile.getAttribute('data-kind') === 'photo';
+                kwConfirm({
+                    title: isPhoto ? 'Fotoğrafı sil' : 'Mesajı sil',
+                    message: (isPhoto ? 'Bu fotoğraf' : 'Bu mesaj') + ' albümden, misafir sayfasından ve slayt gösterisinden kalıcı olarak kaldırılacak. Bu işlem geri alınamaz.',
+                    confirmText: 'Kalıcı olarak sil',
+                    danger: true
+                }).then(function (ok) {
+                    if (!ok) return;
+                    deleting.add(id);
+                    return kwFetch('/Admin/DeleteEntry/' + encodeURIComponent(id), { method: 'POST' })
+                        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d || {} }; }); })
+                        .then(function (res) {
+                            if (!res.ok || res.data.success === false) throw new Error(res.data.error || '');
+                            dropTile(findTile(id));
+                            kwToast('İçerik silindi.', 'success', 2500);
+                        });
+                }).catch(function (err) {
+                    kwToast((err && err.message) || 'Silinemedi. Lütfen tekrar dene.', 'error');
+                }).finally(function () { deleting.delete(id); });
+            }
+
+            // ---- Canlı güncelleme (slayt gösterisi kanalı: yeni onaylananlar / kaldırılanlar) ----
+            function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+            function icon(cls) { var i = el('i', 'bi ' + cls); i.setAttribute('aria-hidden', 'true'); return i; }
+            function safePath(p) { return typeof p === 'string' && /^\/(?!\/)/.test(p) ? p : null; }
+            function buildTile(item) {
+                var who = (item.guestName || '').trim() || 'Misafir';
+                var photo = safePath(item.photoPath);
+                var thumb = safePath(item.thumbnailPath) || photo;
+                var message = (item.message || '').trim();
+                var tile = el('div', 'kw-tile kw-entering');
+                tile.setAttribute('data-id', String(item.id));
+                tile.setAttribute('data-kind', photo ? 'photo' : 'message');
+                tile.setAttribute('data-photo', photo || '');
+                tile.setAttribute('data-name', who);
+                tile.setAttribute('data-time', item.uploadedAt || '');
+                tile.setAttribute('data-message', message);
+                if (photo) {
+                    var ext = (photo.match(/\.[a-z0-9]+$/i) || ['.jpg'])[0];
+                    tile.setAttribute('data-file', slug + '-' + String(item.id).slice(0, 8) + ext);
+                }
+                var open = el('button', 'kw-tile-open' + (photo ? '' : ' kw-tile-msg'));
+                open.type = 'button';
+                open.setAttribute('data-open', '');
+                open.setAttribute('aria-label', who + (photo ? ' tarafından paylaşılan fotoğrafı aç' : ' tarafından yazılan mesajı aç'));
+                if (photo) {
+                    var img = el('img');
+                    img.src = thumb;
+                    img.alt = who + ' tarafından paylaşılan fotoğraf';
+                    img.loading = 'lazy';
+                    open.appendChild(img);
+                } else {
+                    open.appendChild(icon('bi-chat-quote'));
+                    open.appendChild(el('span', 'kw-tile-text', message));
+                }
+                tile.appendChild(open);
+                var meta = el('div', 'kw-tile-meta');
+                meta.appendChild(el('span', 'name', who));
+                meta.appendChild(el('span', null, item.uploadedAt || ''));
+                tile.appendChild(meta);
+                var tools = el('div', 'kw-tile-tools');
+                if (photo) {
+                    var dl = el('a', 'kw-tool');
+                    dl.href = photo;
+                    dl.setAttribute('download', tile.getAttribute('data-file'));
+                    dl.setAttribute('aria-label', 'Fotoğrafı indir');
+                    dl.title = 'İndir';
+                    dl.appendChild(icon('bi-download'));
+                    tools.appendChild(dl);
+                }
+                var del = el('button', 'kw-tool kw-tool-danger');
+                del.type = 'button';
+                del.setAttribute('data-delete', '');
+                del.setAttribute('aria-label', 'Albümden sil');
+                del.title = 'Sil';
+                del.appendChild(icon('bi-trash'));
+                tools.appendChild(del);
+                tile.appendChild(tools);
+                return tile;
+            }
+
+            if (typeof kwHub === 'function') {
+                var hub = kwHub('/slideshowHub', function (c) { return c.invoke('JoinGroup', slug); });
+                if (hub) {
+                    hub.on('ReceiveNewPhoto', function (item) {
+                        if (!item || item.id == null || findTile(String(item.id))) return;
+                        var tile = buildTile(item);
+                        grid.prepend(tile);
+                        tile.hidden = filter !== 'all' && tile.getAttribute('data-kind') !== filter;
+                        updateCounts();
+                    });
+                    hub.on('RemoveEntry', function (id) { dropTile(findTile(String(id))); });
+                }
+            }
+
+            // ---- Etkileşimler ----
+            grid.addEventListener('click', function (e) {
+                var tile = e.target.closest('.kw-tile');
+                if (!tile) return;
+                if (e.target.closest('[data-delete]')) { remove(tile); return; }
+                if (e.target.closest('[data-open]')) { show(tile); lb.show(); }
+            });
+            document.querySelectorAll('[data-filter]').forEach(function (b) {
+                b.addEventListener('click', function () { filter = b.getAttribute('data-filter'); applyFilter(); });
+            });
+            zipBtn.addEventListener('click', function (e) {
+                if (zipBtn.classList.contains('disabled')) { e.preventDefault(); return; }
+                kwToast('ZIP hazırlanıyor; indirme birkaç saniye içinde başlayacak.', 'info', 5000);
+                zipBtn.classList.add('disabled');
+                setTimeout(function () { zipBtn.classList.remove('disabled'); }, 8000);
+            });
+            updateCounts();
+        })();
+    </script>
 }

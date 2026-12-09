@@ -1,0 +1,39 @@
+@* Hata / durum sayfaları (Error.cshtml, StatusCode.cshtml) için ortak stil. *@
+<style>
+    .kw-status-page {
+        min-height: 100vh;
+        min-height: 100dvh;
+        margin: 0;
+        display: flex;
+        padding: 1.25rem;
+        background: radial-gradient(circle at 15% 10%, rgba(102, 126, 234, .16), transparent 45%),
+                    radial-gradient(circle at 85% 90%, rgba(118, 75, 162, .16), transparent 45%),
+                    var(--kw-bg);
+    }
+    .kw-status-card {
+        margin: auto;
+        width: 100%;
+        max-width: 34rem;
+        background: var(--kw-surface);
+        border: 1px solid var(--kw-border);
+        border-radius: var(--kw-radius-lg);
+        box-shadow: var(--kw-shadow);
+        padding: 2.5rem 1.75rem;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+    .kw-status-icon {
+        width: 84px; height: 84px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        background: var(--kw-gradient); color: #fff; font-size: 2.3rem;
+        box-shadow: 0 10px 24px rgba(var(--kw-primary-rgb), .3);
+        margin-bottom: 1.25rem;
+    }
+    .kw-status-code { font-weight: 700; color: var(--kw-primary); letter-spacing: .08em; text-transform: uppercase; font-size: .8rem; margin-bottom: .35rem; }
+    .kw-status-card h1 { font-weight: 800; font-size: clamp(1.5rem, 4vw, 2rem); letter-spacing: -.02em; margin-bottom: .75rem; color: var(--kw-dark); }
+    .kw-status-text { color: var(--kw-muted); margin-bottom: 1.75rem; line-height: 1.65; }
+    .kw-status-ref { margin: 1.75rem 0 0; font-size: .8rem; color: var(--kw-muted); word-break: break-all; }
+    .kw-status-ref code { color: var(--kw-muted); }
+</style>

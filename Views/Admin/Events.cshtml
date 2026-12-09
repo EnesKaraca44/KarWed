@@ -1,0 +1,104 @@
+@model AdminEventsViewModel
+@{
+    ViewData["Title"] = "Etkinliklerim";
+    var tr = CultureInfo.GetCultureInfo("tr-TR");
+}
+
+@section Styles {
+    <style>
+        .kw-event-card { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+        .kw-event-card.current { box-shadow: 0 0 0 2px var(--kw-primary), var(--kw-shadow); }
+        .kw-event-accent { height: 6px; }
+        .kw-event-body { padding: 1.2rem 1.25rem .75rem; flex: 1; }
+        .kw-event-body h3 { font-size: 1.15rem; font-weight: 800; margin: .5rem 0 .25rem; overflow-wrap: anywhere; }
+        .kw-event-meta { color: var(--kw-muted); font-size: .88rem; }
+        .kw-event-stats { display: flex; gap: 1.25rem; margin-top: .85rem; font-size: .88rem; }
+        .kw-event-stats strong { font-size: 1.15rem; display: block; color: var(--kw-dark); }
+        .kw-event-actions { display: flex; flex-wrap: wrap; gap: .4rem; padding: .75rem 1.25rem 1.2rem; }
+        .kw-badge { display: inline-flex; align-items: center; gap: .3rem; border-radius: 999px; padding: .15rem .6rem; font-size: .75rem; font-weight: 700; }
+        .kw-badge.primary { background: rgba(var(--kw-primary-rgb), .1); color: var(--kw-primary); }
+        .kw-badge.success { background: rgba(25,135,84,.12); color: #146c43; }
+        .kw-badge.secondary { background: #eceaf3; color: #4b4860; }
+        .kw-badge.danger { background: rgba(220,53,69,.12); color: #b02a37; }
+        .kw-badge.plan { background: #fff4d6; color: #6b4e00; }
+        .kw-new-card { border: 2px dashed rgba(var(--kw-primary-rgb), .35); border-radius: var(--kw-radius); min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; text-decoration: none; color: var(--kw-primary); font-weight: 700; background: rgba(var(--kw-primary-rgb), .03); transition: background-color .15s ease; height: 100%; }
+        .kw-new-card:hover { background: rgba(var(--kw-primary-rgb), .08); color: var(--kw-primary-dark); }
+        .kw-new-card .bi { font-size: 2rem; }
+    </style>
+}
+
+<div class="kw-page-head">
+    <div>
+        <h2>Etkinliklerim</h2>
+        <p class="kw-sub">@(Model.Events.Count == 0 ? "Henüz bir etkinliğin yok." : $"{Model.Events.Count} etkinlik")</p>
+    </div>
+    <div class="kw-actions">
+        <a asp-action="CreateEvent" class="kw-btn kw-btn-primary kw-btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i> Yeni etkinlik</a>
+    </div>
+</div>
+
+@if (Model.PendingPlan is { } plan && PlanConfig.IsPaid(plan))
+{
+    <div class="kw-demo-banner mb-3">
+        <i class="bi bi-gem me-1" aria-hidden="true"></i>
+        Satın aldığın <strong>@PlanConfig.DisplayName(plan)</strong> planı henüz bir etkinliğe bağlanmadı; oluşturacağın bir sonraki etkinliğe otomatik uygulanacak.
+    </div>
+}
+
+@if (Model.Events.Count == 0)
+{
+    <div class="kw-card kw-empty">
+        <i class="bi bi-calendar-plus" aria-hidden="true"></i>
+        <h3 class="h5 fw-bold text-dark">İlk etkinliğini oluştur</h3>
+        <p class="mb-3">Düğün, nişan, kına ya da doğum günü… Misafirlerinin anılarını tek bir QR kodla topla.</p>
+        <a asp-action="CreateEvent" class="kw-btn kw-btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Etkinlik oluştur</a>
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var ev in Model.Events)
+        {
+            var isCurrent = ev.Id == Model.CurrentEventId;
+            var accent = ThemeColorHelper.IsValidHex(ev.ThemeColor) ? ev.ThemeColor : ThemeColorHelper.BrandPurple;
+            <div class="col-md-6 col-xxl-4">
+                <article class="kw-card kw-event-card @(isCurrent ? "current" : "")" aria-labelledby="ev-@ev.Id">
+                    <div class="kw-event-accent" style="background:@accent"></div>
+                    <div class="kw-event-body">
+                        <div class="d-flex flex-wrap gap-1">
+                            <span class="kw-badge @ev.StatusColor">@ev.StatusText</span>
+                            <span class="kw-badge @(PlanConfig.IsPaid(ev.PlanType) ? "plan" : "secondary")"><i class="bi @(PlanConfig.IsPaid(ev.PlanType) ? "bi-gem" : "bi-tag")" aria-hidden="true"></i> @PlanConfig.DisplayName(ev.PlanType)</span>
+                            @if (isCurrent)
+                            {
+                                <span class="kw-badge primary"><i class="bi bi-check2" aria-hidden="true"></i> Seçili</span>
+                            }
+                        </div>
+                        <h3 id="ev-@ev.Id">@ev.CoupleName</h3>
+                        <div class="kw-event-meta">
+                            @EventTypes.DisplayName(ev.EventType) · @ev.EventDate.ToString("d MMMM yyyy", tr)
+                        </div>
+                        <div class="kw-event-stats">
+                            <div><strong>@ev.ApprovedCount</strong><span class="text-muted">yayında</span></div>
+                            <div><strong class="@(ev.PendingCount > 0 ? "text-warning-emphasis" : "")">@ev.PendingCount</strong><span class="text-muted">bekleyen</span></div>
+                            <div><strong>@ev.StorageEndDate.ToString("d MMM", tr)</strong><span class="text-muted">saklama sonu</span></div>
+                        </div>
+                    </div>
+                    <div class="kw-event-actions">
+                        <a asp-action="Index" asp-route-id="@ev.Id" class="kw-btn kw-btn-primary kw-btn-sm"><i class="bi bi-speedometer2" aria-hidden="true"></i> Panel</a>
+                        <a asp-action="Moderation" asp-route-id="@ev.Id" class="kw-btn kw-btn-outline kw-btn-sm">
+                            <i class="bi bi-shield-check" aria-hidden="true"></i> Moderasyon@(ev.PendingCount > 0 ? $" ({ev.PendingCount})" : "")
+                        </a>
+                        <a asp-action="Album" asp-route-id="@ev.Id" class="kw-btn kw-btn-outline kw-btn-sm"><i class="bi bi-images" aria-hidden="true"></i> Albüm</a>
+                        <a asp-action="EditEvent" asp-route-id="@ev.Id" class="kw-btn kw-btn-outline kw-btn-sm" aria-label="@ev.CoupleName ayarları"><i class="bi bi-sliders" aria-hidden="true"></i></a>
+                    </div>
+                </article>
+            </div>
+        }
+        <div class="col-md-6 col-xxl-4">
+            <a asp-action="CreateEvent" class="kw-new-card">
+                <i class="bi bi-plus-circle" aria-hidden="true"></i>
+                Yeni etkinlik oluştur
+            </a>
+        </div>
+    </div>
+}

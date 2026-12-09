@@ -1,0 +1,49 @@
+@* Pazarlama/ortak sayfa iskeleti stilleri (_SiteNav, _SiteFooter, yasal sayfalar). Renkler brand.css token'larından gelir. *@
+<style>
+    html { scroll-behavior: smooth; }
+    body { background: var(--kw-surface); display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+    main { flex: 1 0 auto; }
+    /* Sabit (sticky) menü, bağlantıyla gidilen başlıkları örtmesin */
+    [id] { scroll-margin-top: 88px; }
+
+    .kw-skip-link {
+        position: absolute; left: 1rem; top: -100px; z-index: 3000;
+        background: var(--kw-dark); color: #fff; padding: .6rem 1rem; border-radius: var(--kw-radius-sm);
+    }
+    .kw-skip-link:focus { top: 1rem; color: #fff; }
+
+    /* Üst menü */
+    .kw-site-nav {
+        background: rgba(255, 255, 255, .94);
+        backdrop-filter: saturate(180%) blur(12px);
+        -webkit-backdrop-filter: saturate(180%) blur(12px);
+        border-bottom: 1px solid var(--kw-border);
+        padding: .65rem 0;
+    }
+    .kw-site-nav .nav-link { color: var(--kw-text); font-weight: 600; padding: .5rem .85rem !important; border-radius: 999px; }
+    .kw-site-nav .nav-link:hover, .kw-site-nav .nav-link:focus-visible { color: var(--kw-primary); background: rgba(var(--kw-primary-rgb), .07); }
+    .kw-site-nav .navbar-toggler:focus { box-shadow: 0 0 0 3px rgba(var(--kw-primary-rgb), .35); }
+
+    /* Alt bilgi */
+    .kw-site-footer { background: var(--kw-dark); color: #fff; padding: 3.5rem 0 2rem; margin-top: auto; }
+    .kw-footer-text { color: #c9c6d8; max-width: 34rem; }
+    .kw-footer-title { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: #fff; font-weight: 700; margin-bottom: 1rem; }
+    .kw-footer-link { color: #d9d6e6; text-decoration: none; display: inline-block; padding: .25rem 0; }
+    .kw-footer-link:hover, .kw-footer-link:focus-visible { color: #fff; text-decoration: underline; }
+    .kw-footer-hr { border-color: rgba(255, 255, 255, .15); opacity: 1; margin: 2rem 0 1.25rem; }
+
+    /* Yasal metinler */
+    .kw-legal-hero { background: var(--kw-bg); border-bottom: 1px solid var(--kw-border); padding: 3rem 0 2.25rem; }
+    .kw-legal-hero h1 { font-weight: 800; letter-spacing: -.02em; font-size: clamp(1.75rem, 4vw, 2.5rem); }
+    .kw-legal-hero .kw-legal-meta { color: var(--kw-muted); }
+    .kw-legal { max-width: 52rem; margin: 0 auto; padding: 2.5rem 0 4rem; line-height: 1.75; color: var(--kw-text); }
+    .kw-legal h2 { font-size: 1.3rem; font-weight: 700; margin-top: 2.25rem; margin-bottom: .75rem; color: var(--kw-dark); }
+    .kw-legal h3 { font-size: 1.05rem; font-weight: 700; margin-top: 1.5rem; }
+    .kw-legal ul, .kw-legal ol { padding-left: 1.25rem; }
+    .kw-legal li { margin-bottom: .35rem; }
+    .kw-legal table { width: 100%; font-size: .95rem; }
+    .kw-legal th, .kw-legal td { padding: .6rem .75rem; border: 1px solid var(--kw-border); vertical-align: top; }
+    .kw-legal th { background: var(--kw-bg); }
+    .kw-legal-toc { background: var(--kw-bg); border-radius: var(--kw-radius); padding: 1.25rem 1.5rem; }
+    .kw-legal-toc a { text-decoration: none; }
+</style>

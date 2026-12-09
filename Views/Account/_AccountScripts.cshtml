@@ -1,0 +1,101 @@
+@* Hesap formları için küçük, bağımsız yardımcılar (site.js'e bağımlı değil):
+   - [data-kw-pw-toggle]: şifreyi göster / gizle
+   - [data-kw-pw-rules="inputId"]: şifre kurallarını yazarken işaretle
+   - form[data-kw-loading]: gönderilirken butonu kilitle ve "yükleniyor" göster (çift gönderimi önler)
+   - [data-kw-match-target]: hesap silme onayı eşleşince butonu etkinleştir *@
+<script>
+    (function () {
+        if (window.__kwAccountInit) return;
+        window.__kwAccountInit = true;
+
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest ? e.target.closest('[data-kw-pw-toggle]') : null;
+            if (!btn) return;
+            var wrap = btn.closest('.kw-pw');
+            var input = wrap ? wrap.querySelector('input') : null;
+            if (!input) return;
+            var show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+            btn.setAttribute('aria-label', show ? 'Şifreyi gizle' : 'Şifreyi göster');
+            var icon = btn.querySelector('.bi');
+            if (icon) icon.className = 'bi ' + (show ? 'bi-eye-slash' : 'bi-eye');
+        });
+
+        function testRule(rule, value) {
+            try {
+                if (rule.indexOf('min:') === 0) return value.length >= parseInt(rule.slice(4), 10);
+                if (rule.indexOf('unique:') === 0) return new Set(Array.from(value)).size >= parseInt(rule.slice(7), 10);
+                if (rule === 'upper') return /\p{Lu}/u.test(value);
+                if (rule === 'lower') return /\p{Ll}/u.test(value);
+                if (rule === 'digit') return /[0-9]/.test(value);
+                if (rule === 'symbol') return /[^\p{L}\p{N}]/u.test(value);
+            } catch (err) { /* eski tarayıcı: işaretleme yapılmaz */ }
+            return false;
+        }
+
+        document.querySelectorAll('[data-kw-pw-rules]').forEach(function (list) {
+            var input = document.getElementById(list.getAttribute('data-kw-pw-rules'));
+            if (!input) return;
+            var update = function () {
+                list.querySelectorAll('[data-rule]').forEach(function (li) {
+                    var ok = testRule(li.getAttribute('data-rule'), input.value || '');
+                    li.classList.toggle('ok', ok);
+                    var icon = li.querySelector('.bi');
+                    if (icon) icon.className = 'bi ' + (ok ? 'bi-check-circle-fill' : 'bi-circle');
+                });
+            };
+            input.addEventListener('input', update);
+            update();
+        });
+
+        document.querySelectorAll('[data-kw-match-target]').forEach(function (input) {
+            var button = document.getElementById(input.getAttribute('data-kw-match-target'));
+            if (!button) return;
+            var raw = (input.getAttribute('data-kw-match') || '').split('|').map(function (s) { return s.trim(); });
+            var plain = raw.map(function (s) { return s.toLowerCase(); });
+            var turkish = raw.map(function (s) { return s.toLocaleLowerCase('tr-TR'); });
+            var update = function () {
+                var value = (input.value || '').trim();
+                var ok = value.length > 0 &&
+                    (plain.indexOf(value.toLowerCase()) >= 0 || turkish.indexOf(value.toLocaleLowerCase('tr-TR')) >= 0);
+                button.disabled = !ok;
+            };
+            input.addEventListener('input', update);
+            update();
+        });
+
+        document.addEventListener('submit', function (e) {
+            var form = e.target;
+            if (!form || !form.matches || !form.matches('form[data-kw-loading]') || e.defaultPrevented) return;
+            // jQuery Validation hata bulduysa gönderim zaten durdurulur; yine de kontrol et
+            if (window.jQuery && window.jQuery(form).data('validator') && !window.jQuery(form).valid()) return;
+            var btn = form.querySelector('button[type="submit"]');
+            if (!btn || btn.disabled) return;
+            btn.setAttribute('data-kw-original', btn.innerHTML);
+            btn.disabled = true;
+            btn.setAttribute('aria-busy', 'true');
+            btn.textContent = '';
+            var spinner = document.createElement('span');
+            spinner.className = 'spinner-border spinner-border-sm';
+            spinner.setAttribute('aria-hidden', 'true');
+            btn.appendChild(spinner);
+            btn.appendChild(document.createTextNode(' ' + (btn.getAttribute('data-loading-text') || 'Lütfen bekleyin...')));
+        });
+
+        // Geri tuşuyla sayfaya dönülünce (bfcache) butonları eski haline getir
+        window.addEventListener('pageshow', function (e) {
+            if (!e.persisted) return;
+            document.querySelectorAll('button[data-kw-original]').forEach(function (btn) {
+                btn.innerHTML = btn.getAttribute('data-kw-original');
+                btn.removeAttribute('data-kw-original');
+                btn.removeAttribute('aria-busy');
+                btn.disabled = false;
+            });
+        });
+
+        // Hatalı alan varsa ona odaklan
+        var firstInvalid = document.querySelector('.input-validation-error');
+        if (firstInvalid && typeof firstInvalid.focus === 'function') firstInvalid.focus();
+    })();
+</script>

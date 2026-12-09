@@ -1,145 +1,130 @@
+@model dugunsalonu.ViewModels.GuestSuccessViewModel
+@using dugunsalonu.ViewModels
 @{
-    var weddingEvent = ViewBag.Event as dugunsalonu.Models.WeddingEvent;
-    Layout = "_Layout";
-    ViewData["Title"] = "Tebrikler!";
+    Layout = "_GuestLayout";
+    var ev = Model.Event;
+    ViewData["GuestEvent"] = ev;
+    ViewData["Title"] = "Teşekkürler";
+    var albumUrl = $"/event/{Uri.EscapeDataString(ev.Slug)}";
+    var uploadUrl = $"/event/{Uri.EscapeDataString(ev.Slug)}/upload";
+
+    string summary;
+    if (Model.PhotoCount > 0 && Model.MessageSent)
+        summary = Model.PhotoCount == 1 ? "Fotoğrafınız ve mesajınız gönderildi." : $"{Model.PhotoCount} fotoğrafınız ve mesajınız gönderildi.";
+    else if (Model.PhotoCount > 0)
+        summary = Model.PhotoCount == 1 ? "Fotoğrafınız gönderildi." : $"{Model.PhotoCount} fotoğrafınız gönderildi.";
+    else if (Model.MessageSent)
+        summary = "Mesajınız gönderildi.";
+    else
+        summary = "Paylaşımınız için teşekkürler.";
+
+    var itemWord = Model.PhotoCount + (Model.MessageSent ? 1 : 0) > 1 ? "Paylaşımlarınız" : "Paylaşımınız";
 }
 
-<style>
-    .success-container {
-        min-height: 80vh;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-        padding: 20px;
-    }
-    .success-card {
-        background: white;
-        border-radius: 24px;
-        padding: 40px;
-        box-shadow: 0 10px 40px rgba(0,0,0,0.05);
-        max-width: 500px;
-        width: 100%;
-        animation: slideUp 0.8s ease-out;
-    }
-    .icon-circle {
-        width: 100px;
-        height: 100px;
-        background: #f0fdf4;
-        color: #22c55e;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 3rem;
-        margin: 0 auto 24px;
-        animation: scaleIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) 0.3s both;
-    }
-    h1 {
-        font-family: 'Plus Jakarta Sans', sans-serif;
-        font-weight: 800;
-        color: #1a1a1a;
-        margin-bottom: 16px;
-    }
-    p {
-        color: #666;
-        font-size: 1.1rem;
-        margin-bottom: 32px;
-    }
-    .btn-custom {
-        padding: 14px 28px;
-        border-radius: 12px;
-        font-weight: 600;
-        transition: all 0.3s ease;
-        width: 100%;
-        margin-bottom: 12px;
-    }
-    .btn-primary-custom {
-        background: #6366f1;
-        color: white;
-        border: none;
-        box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
-    }
-    .btn-primary-custom:hover {
-        background: #4f46e5;
-        transform: translateY(-2px);
-    }
-    .btn-outline-custom {
-        background: transparent;
-        border: 2px solid #e5e7eb;
-        color: #374151;
-    }
-    .btn-outline-custom:hover {
-        background: #f9fafb;
-        border-color: #d1d5db;
-    }
-    
-    @@keyframes slideUp {
-        from { opacity: 0; transform: translateY(30px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
-    @@keyframes scaleIn {
-        from { transform: scale(0); }
-        to { transform: scale(1); }
-    }
-</style>
+@section Head {
+    <style>
+        .sc-wrap { padding: 2.5rem 0 1rem; }
+        .sc-card { padding: 2rem 1.25rem; text-align: center; border-radius: var(--kw-radius-lg); }
+        @@media (min-width: 576px) { .sc-card { padding: 2.75rem 2.5rem; } }
+        .sc-icon {
+            width: 88px; height: 88px; border-radius: 50%;
+            margin: 0 auto 1.25rem;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 2.6rem;
+            background: var(--event-color); color: var(--event-on-color);
+            box-shadow: 0 14px 34px rgba(var(--event-color-rgb), .35);
+            animation: sc-pop .5s cubic-bezier(.2, 1.4, .4, 1) both;
+        }
+        @@keyframes sc-pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .sc-title { font-family: var(--gw-serif); font-style: italic; font-size: clamp(1.9rem, 6vw, 2.5rem); font-weight: 600; margin-bottom: .5rem; }
+        .sc-summary { font-size: 1.1rem; font-weight: 600; color: var(--kw-text); }
+        .sc-status {
+            display: flex; gap: .75rem; align-items: flex-start; text-align: left;
+            background: rgba(var(--event-color-rgb), .07);
+            border: 1px solid rgba(var(--event-color-rgb), .18);
+            border-radius: var(--kw-radius);
+            padding: 1rem 1.1rem; margin: 1.5rem 0;
+            font-size: .95rem; color: var(--kw-text);
+        }
+        .sc-status .bi { font-size: 1.3rem; color: var(--event-ink); line-height: 1.2; }
+        .sc-actions { display: grid; gap: .65rem; }
+        @@media (min-width: 576px) { .sc-actions { grid-template-columns: 1fr 1fr; } }
+        .sc-actions .kw-btn { width: 100%; }
+        .sc-couple { color: var(--kw-muted); font-weight: 500; margin-top: 1.5rem; font-size: .92rem; }
+    </style>
+}
 
-<div class="success-container">
-    <div class="success-card">
-        <div class="icon-circle">
-            <i class="bi bi-check-circle-fill"></i>
-        </div>
-        
-        <h1>Teşekkürler!</h1>
-        
-        @if (TempData["SuccessMessage"] != null)
+<div class="gw-narrow sc-wrap">
+    <div class="kw-card sc-card">
+        <div class="sc-icon" aria-hidden="true"><i class="bi bi-heart-fill"></i></div>
+        <h1 class="sc-title">Teşekkürler!</h1>
+        <p class="sc-summary mb-1" role="status">@summary</p>
+
+        @if (Model.FailedCount > 0)
         {
-            <p>@TempData["SuccessMessage"]</p>
+            <p class="text-muted small mb-0">
+                <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@Model.FailedCount fotoğraf gönderilemedi; dilerseniz tekrar yükleyebilirsiniz.
+            </p>
+        }
+
+        @if (Model.NeedsApproval)
+        {
+            <div class="sc-status" id="statusBox">
+                <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                <div>
+                    <strong>@itemWord onay bekliyor.</strong><br />
+                    Etkinlik sahibi onayladığında albümde ve büyük ekranda görünecek. Bu sayfa açıkken onaylandığında size haber vereceğiz.
+                </div>
+            </div>
         }
         else
         {
-            <p>Fotoğrafınız ve mesajınız başarıyla alındı. Moderasyon onayından sonra albümde ve canlı yayında görünecektir.</p>
+            <div class="sc-status">
+                <i class="bi bi-broadcast" aria-hidden="true"></i>
+                <div>
+                    <strong>@itemWord yayında!</strong><br />
+                    Albümde ve büyük ekranda hemen görüntülenebilir.
+                </div>
+            </div>
         }
 
-        <div class="actions">
-            <a href="/event/@weddingEvent.Slug/upload" class="btn btn-custom btn-primary-custom">
-                <i class="bi bi-plus-lg me-2"></i> Yeni Fotoğraf Yükle
-            </a>
-            <a href="/event/@weddingEvent.Slug" class="btn btn-custom btn-outline-custom">
-                <i class="bi bi-images me-2"></i> Dijital Albüme Git
-            </a>
+        <div class="sc-actions">
+            @if (Model.UploadOpen)
+            {
+                <a class="kw-btn gw-btn-event" href="@uploadUrl"><i class="bi bi-camera-fill" aria-hidden="true"></i>Daha fazla yükle</a>
+                <a class="kw-btn gw-btn-soft" href="@albumUrl#yuklemelerim"><i class="bi bi-images" aria-hidden="true"></i>Albümü görüntüle</a>
+            }
+            else
+            {
+                <a class="kw-btn gw-btn-event" style="grid-column: 1 / -1" href="@albumUrl#yuklemelerim"><i class="bi bi-images" aria-hidden="true"></i>Albümü görüntüle</a>
+            }
         </div>
-        
-        <div class="mt-4 text-muted small">
-            <i class="bi bi-heart-fill text-danger"></i> @weddingEvent.CoupleName çiftine mutluluklar dileriz!
-        </div>
+
+        <div class="sc-couple">@ev.CoupleName · @GuestFormat.LongDate(ev.EventDate)</div>
     </div>
 </div>
 
 @section Scripts {
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
     <script>
-        $(document).ready(function() {
-            var gsid = getGuestSessionId();
-            
-            const connection = new signalR.HubConnectionBuilder()
-                .withUrl("/guestHub")
-                .build();
+        (function () {
+            'use strict';
+            // Yükleme bu tarayıcıdan yapıldı: onay/red bildirimleri için misafir kanalına bağlan (layout toast gösterir).
+            window.kwGuest.markUploaded();
 
-            connection.on("PhotoRejected", function () {
-                // Show a more prominent notification
-                alert("Maalesef içeriğiniz uygun görülmediği için reddedildi. Lütfen başka bir içerik yüklemeyi deneyin.");
-                // Optionally redirect back to upload
-                window.location.href = "/event/@weddingEvent.Slug/upload";
+            var box = document.getElementById('statusBox');
+            if (!box) return;
+            document.addEventListener('kw:guest-status', function (e) {
+                if (!e.detail || !e.detail.approved) return;
+                var icon = box.querySelector('.bi');
+                icon.className = 'bi bi-check-circle-fill';
+                var text = box.querySelector('div');
+                text.textContent = '';
+                var strong = document.createElement('strong');
+                strong.textContent = 'Onaylandı!';
+                text.appendChild(strong);
+                text.appendChild(document.createElement('br'));
+                text.appendChild(document.createTextNode('Paylaşımınız artık albümde ve büyük ekranda.'));
             });
-
-            connection.start().then(function () {
-                connection.invoke("JoinGuestGroup", gsid).catch(function (err) {
-                    return console.error(err.toString());
-                });
-            }).catch(function (err) {
-                return console.error(err.toString());
-            });
-        });
+        })();
     </script>
 }

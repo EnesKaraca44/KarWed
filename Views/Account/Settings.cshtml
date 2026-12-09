@@ -1,0 +1,272 @@
+@model AccountSettingsViewModel
+@{
+    Layout = "~/Views/Shared/_DashboardLayout.cshtml";
+    ViewData["Title"] = "Hesap Ayarları";
+    ViewData["ActivePage"] = "AccountSettings";
+    var status = TempData["AccountStatus"] as string;
+    var error = TempData["AccountError"] as string;
+}
+
+<partial name="_AccountStyles" />
+<style>
+    .kw-settings { max-width: 860px; }
+    .kw-settings h1 { font-weight: 800; letter-spacing: -0.02em; font-size: 1.75rem; }
+    .kw-settings .kw-card { padding: 1.5rem; margin-bottom: 1.5rem; }
+    .kw-settings .kw-card h2 { font-size: 1.15rem; font-weight: 700; margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.5rem; }
+    .kw-settings .kw-card-sub { color: var(--kw-muted, #6b6880); font-size: 0.92rem; margin-bottom: 1.25rem; }
+    .kw-settings .kw-info-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.85rem 0; border-top: 1px solid var(--kw-border, #e7e5f0); }
+    .kw-settings .kw-info-row:first-of-type { border-top: 0; padding-top: 0; }
+    .kw-settings .kw-info-label { color: var(--kw-muted, #6b6880); font-size: 0.85rem; display: block; }
+    .kw-settings .kw-info-value { font-weight: 600; word-break: break-all; }
+    .kw-badge { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; font-weight: 600; padding: 0.25rem 0.6rem; border-radius: 999px; }
+    .kw-badge-ok { background: rgba(25, 135, 84, 0.12); color: #146c43; }
+    .kw-badge-warn { background: #fff4d6; color: #6b4e00; }
+    .kw-badge-muted { background: #f1f0f6; color: #55526a; }
+    .kw-danger-zone { border-color: rgba(220, 53, 69, 0.35) !important; }
+    .kw-danger-zone h2 { color: #b02a37; }
+    .kw-danger-list { padding-left: 1.1rem; margin-bottom: 1rem; color: var(--kw-text, #2d2b3a); }
+    .kw-danger-list li { margin-bottom: 0.25rem; }
+</style>
+
+<div class="kw-settings">
+    <div class="mb-4">
+        <h1>Hesap Ayarları</h1>
+        <p class="text-muted mb-0">Giriş bilgilerinizi ve hesabınızı buradan yönetin.</p>
+    </div>
+
+    @if (!string.IsNullOrEmpty(status))
+    {
+        <div class="alert alert-success d-flex gap-2 align-items-start" role="status">
+            <i class="bi bi-check-circle-fill mt-1" aria-hidden="true"></i><span>@status</span>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <div class="alert alert-danger d-flex gap-2 align-items-start" role="alert">
+            <i class="bi bi-exclamation-octagon-fill mt-1" aria-hidden="true"></i><span>@error</span>
+        </div>
+    }
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger kw-alert-list" role="alert"></div>
+
+    @* ---------------- Hesap bilgileri ---------------- *@
+    <section class="kw-card" id="section-profile" aria-labelledby="profile-title">
+        <h2 id="profile-title"><i class="bi bi-person-circle" aria-hidden="true"></i> Hesap bilgileri</h2>
+        <p class="kw-card-sub">Giriş yaptığınız e-posta adresi ve giriş yöntemleriniz.</p>
+
+        <div class="kw-info-row">
+            <div>
+                <span class="kw-info-label">E-posta</span>
+                <span class="kw-info-value">@Model.Email</span>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                @if (Model.EmailConfirmed)
+                {
+                    <span class="kw-badge kw-badge-ok"><i class="bi bi-patch-check-fill" aria-hidden="true"></i> Doğrulandı</span>
+                }
+                else
+                {
+                    <span class="kw-badge kw-badge-warn"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Doğrulanmadı</span>
+                    <form asp-controller="Account" asp-action="SendVerificationEmail" method="post" data-kw-loading>
+                        <button type="submit" class="kw-btn kw-btn-outline kw-btn-sm" data-loading-text="Gönderiliyor...">
+                            <i class="bi bi-envelope" aria-hidden="true"></i> Doğrulama e-postası gönder
+                        </button>
+                    </form>
+                }
+            </div>
+        </div>
+
+        <div class="kw-info-row">
+            <div>
+                <span class="kw-info-label">Şifre ile giriş</span>
+                <span class="kw-info-value">@(Model.HasPassword ? "Etkin" : "Şifre belirlenmedi")</span>
+            </div>
+            @if (Model.HasPassword)
+            {
+                <span class="kw-badge kw-badge-ok"><i class="bi bi-key-fill" aria-hidden="true"></i> Etkin</span>
+            }
+            else
+            {
+                <a href="#section-password" class="kw-btn kw-btn-outline kw-btn-sm">Şifre belirle</a>
+            }
+        </div>
+
+        @foreach (var login in Model.ExternalLogins)
+        {
+            <div class="kw-info-row">
+                <div>
+                    <span class="kw-info-label">@login.DisplayName ile giriş</span>
+                    <span class="kw-info-value">Bağlı</span>
+                </div>
+                @if (Model.HasPassword || Model.ExternalLogins.Count > 1)
+                {
+                    <form asp-controller="Account" asp-action="RemoveLogin" method="post" data-kw-loading>
+                        <input type="hidden" name="loginProvider" value="@login.LoginProvider" />
+                        <input type="hidden" name="providerKey" value="@login.ProviderKey" />
+                        <button type="submit" class="kw-btn kw-btn-outline kw-btn-sm" data-loading-text="Kaldırılıyor..."
+                                aria-label="@login.DisplayName bağlantısını kaldır">
+                            Bağlantıyı kaldır
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <span class="kw-badge kw-badge-muted" title="Kaldırmadan önce bir şifre belirleyin">Tek giriş yönteminiz</span>
+                }
+            </div>
+        }
+
+        @foreach (var provider in Model.AvailableProviders)
+        {
+            <div class="kw-info-row">
+                <div>
+                    <span class="kw-info-label">@provider.DisplayName ile giriş</span>
+                    <span class="kw-info-value">Bağlı değil</span>
+                </div>
+                <form asp-controller="Account" asp-action="LinkLogin" method="post" data-kw-loading>
+                    <input type="hidden" name="provider" value="@provider.Name" />
+                    <button type="submit" class="kw-btn kw-btn-outline kw-btn-sm" data-loading-text="Yönlendiriliyor...">
+                        <i class="bi bi-link-45deg" aria-hidden="true"></i> @provider.DisplayName hesabını bağla
+                    </button>
+                </form>
+            </div>
+        }
+    </section>
+
+    @* ---------------- Şifre ---------------- *@
+    <section class="kw-card" id="section-password" aria-labelledby="password-title">
+        @if (Model.HasPassword)
+        {
+            <h2 id="password-title"><i class="bi bi-shield-lock" aria-hidden="true"></i> Şifre değiştir</h2>
+            <p class="kw-card-sub">Güvenliğiniz için mevcut şifrenizi doğrulamanız gerekir.</p>
+
+            <form asp-controller="Account" asp-action="ChangePassword" method="post" data-kw-loading>
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label asp-for="ChangePassword.OldPassword" class="form-label kw-field-label"></label>
+                        <div class="kw-pw">
+                            <input asp-for="ChangePassword.OldPassword" class="form-control kw-input" autocomplete="current-password" required />
+                            <button type="button" class="kw-pw-toggle" data-kw-pw-toggle aria-label="Şifreyi göster" aria-pressed="false" aria-controls="ChangePassword_OldPassword">
+                                <i class="bi bi-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <span asp-validation-for="ChangePassword.OldPassword" class="kw-field-error"></span>
+                    </div>
+                    <div class="w-100 d-none d-md-block m-0"></div>
+                    <div class="col-12 col-md-6">
+                        <label asp-for="ChangePassword.NewPassword" class="form-label kw-field-label"></label>
+                        <div class="kw-pw">
+                            <input asp-for="ChangePassword.NewPassword" class="form-control kw-input" autocomplete="new-password" required
+                                   aria-describedby="ChangePassword_NewPassword-rules" />
+                            <button type="button" class="kw-pw-toggle" data-kw-pw-toggle aria-label="Şifreyi göster" aria-pressed="false" aria-controls="ChangePassword_NewPassword">
+                                <i class="bi bi-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        @await Html.PartialAsync("_PasswordRules", "ChangePassword_NewPassword")
+                        <span asp-validation-for="ChangePassword.NewPassword" class="kw-field-error"></span>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label asp-for="ChangePassword.ConfirmPassword" class="form-label kw-field-label"></label>
+                        <div class="kw-pw">
+                            <input asp-for="ChangePassword.ConfirmPassword" class="form-control kw-input" autocomplete="new-password" required />
+                            <button type="button" class="kw-pw-toggle" data-kw-pw-toggle aria-label="Şifreyi göster" aria-pressed="false" aria-controls="ChangePassword_ConfirmPassword">
+                                <i class="bi bi-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <span asp-validation-for="ChangePassword.ConfirmPassword" class="kw-field-error"></span>
+                    </div>
+                </div>
+                <div class="mt-4 d-flex flex-wrap align-items-center gap-3">
+                    <button type="submit" class="kw-btn kw-btn-primary" data-loading-text="Kaydediliyor...">
+                        <i class="bi bi-check2" aria-hidden="true"></i> Şifremi değiştir
+                    </button>
+                    <a asp-controller="Account" asp-action="ForgotPassword" asp-route-email="@Model.Email" class="small">Mevcut şifremi hatırlamıyorum</a>
+                </div>
+            </form>
+        }
+        else
+        {
+            <h2 id="password-title"><i class="bi bi-key" aria-hidden="true"></i> Şifre belirle</h2>
+            <p class="kw-card-sub">Hesabınız Google ile oluşturuldu. Bir şifre belirlerseniz e-posta ve şifrenizle de giriş yapabilirsiniz.</p>
+
+            <form asp-controller="Account" asp-action="SetPassword" method="post" data-kw-loading>
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label asp-for="SetPassword.NewPassword" class="form-label kw-field-label"></label>
+                        <div class="kw-pw">
+                            <input asp-for="SetPassword.NewPassword" class="form-control kw-input" autocomplete="new-password" required
+                                   aria-describedby="SetPassword_NewPassword-rules" />
+                            <button type="button" class="kw-pw-toggle" data-kw-pw-toggle aria-label="Şifreyi göster" aria-pressed="false" aria-controls="SetPassword_NewPassword">
+                                <i class="bi bi-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        @await Html.PartialAsync("_PasswordRules", "SetPassword_NewPassword")
+                        <span asp-validation-for="SetPassword.NewPassword" class="kw-field-error"></span>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label asp-for="SetPassword.ConfirmPassword" class="form-label kw-field-label"></label>
+                        <div class="kw-pw">
+                            <input asp-for="SetPassword.ConfirmPassword" class="form-control kw-input" autocomplete="new-password" required />
+                            <button type="button" class="kw-pw-toggle" data-kw-pw-toggle aria-label="Şifreyi göster" aria-pressed="false" aria-controls="SetPassword_ConfirmPassword">
+                                <i class="bi bi-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <span asp-validation-for="SetPassword.ConfirmPassword" class="kw-field-error"></span>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <button type="submit" class="kw-btn kw-btn-primary" data-loading-text="Kaydediliyor...">
+                        <i class="bi bi-check2" aria-hidden="true"></i> Şifreyi kaydet
+                    </button>
+                </div>
+            </form>
+        }
+    </section>
+
+    @* ---------------- Hesabı sil (KVKK) ---------------- *@
+    <section class="kw-card kw-danger-zone" id="section-delete" aria-labelledby="delete-title">
+        <h2 id="delete-title"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Hesabımı sil</h2>
+        <p class="kw-card-sub">KVKK kapsamındaki silme hakkınızı buradan kullanabilirsiniz. Bu işlem <strong>geri alınamaz</strong>.</p>
+
+        <p class="mb-2">Hesabınızla birlikte kalıcı olarak silinecekler:</p>
+        <ul class="kw-danger-list">
+            <li><strong>@Model.EventCount</strong> etkinlik ve ayarları (QR kodlar ve misafir bağlantıları çalışmaz hale gelir)</li>
+            <li><strong>@Model.EntryCount</strong> misafir paylaşımı: tüm fotoğraflar ve mesajlar</li>
+            <li>Yüklediğiniz logolar ve giriş bilgileriniz (şifre, bağlı Google hesabı)</li>
+        </ul>
+        <p class="small text-muted">
+            Fotoğrafları saklamak istiyorsanız silmeden önce albümünüzden indirin.
+            Yasal yükümlülükler gereği ödeme kayıtları (tutar, tarih, plan) mevzuatta öngörülen süre boyunca saklanır.
+        </p>
+
+        <form asp-controller="Account" asp-action="DeleteAccount" method="post" data-kw-loading>
+            <label asp-for="DeleteAccount.Confirmation" class="form-label kw-field-label">
+                Onaylamak için e-posta adresinizi (<span class="text-break">@Model.Email</span>) veya <strong>SİL</strong> yazın
+            </label>
+            <div class="row g-2 align-items-start">
+                <div class="col-12 col-md-7">
+                    <input asp-for="DeleteAccount.Confirmation" class="form-control kw-input" autocomplete="off" autocapitalize="characters"
+                           spellcheck="false" placeholder="SİL" required
+                           data-kw-match="@(Model.Email)|SİL|SIL" data-kw-match-target="deleteAccountButton" />
+                    <span asp-validation-for="DeleteAccount.Confirmation" class="kw-field-error"></span>
+                </div>
+                <div class="col-12 col-md-5 d-grid">
+                    <button type="submit" id="deleteAccountButton" class="kw-btn kw-btn-danger" data-loading-text="Siliniyor...">
+                        <i class="bi bi-trash3" aria-hidden="true"></i> Hesabımı kalıcı olarak sil
+                    </button>
+                </div>
+            </div>
+        </form>
+    </section>
+</div>
+
+@section Scripts {
+    <partial name="_AccountScripts" />
+    <script>
+        (function () {
+            var section = @Json.Serialize(Model.ActiveSection);
+            if (!section) return;
+            var target = document.getElementById('section-' + section);
+            if (target) target.scrollIntoView({ block: 'start' });
+        })();
+    </script>
+}

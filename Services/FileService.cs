@@ -1,11 +1,12 @@
 using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Processing;
+using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.Formats.Jpeg;
+using SixLabors.ImageSharp.Processing;
 using System;
-using System.IO;
-using System.Threading.Tasks;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace dugunsalonu.Services
 {
@@ -20,14 +21,8 @@ namespace dugunsalonu.Services
             ".jpg", ".jpeg", ".png", ".gif", ".webp"
         };
 
-        // İzin verilen MIME türleri
-        private static readonly HashSet<string> AllowedMimeTypes = new(StringComparer.OrdinalIgnoreCase)
-        {
-            "image/jpeg", "image/png", "image/gif", "image/webp"
-        };
-
         // Dosya imza kontrolleri (Magic Bytes) - gerçek dosya tipini doğrular
-        private static readonly Dictionary<string, byte[][]> FileSignatures = new()
+        private static readonly Dictionary<string, byte[][]> FileSignatures = new(StringComparer.OrdinalIgnoreCase)
         {
             { ".jpg", new[] { new byte[] { 0xFF, 0xD8, 0xFF } } },
             { ".jpeg", new[] { new byte[] { 0xFF, 0xD8, 0xFF } } },
@@ -36,8 +31,13 @@ namespace dugunsalonu.Services
             { ".webp", new[] { new byte[] { 0x52, 0x49, 0x46, 0x46 } } }
         };
 
-        // Maksimum dosya boyutu: 10MB
+        // Maksimum dosya boyutu: 10MB (istemci büyük fotoğrafları yüklemeden önce küçültür)
         private const long MaxFileSize = 10 * 1024 * 1024;
+
+        // Sıkıştırma bombasına karşı: en fazla 60 megapiksel ve tek kare çözülür.
+        private const long MaxPixels = 60_000_000;
+        private const int MaxDimension = 2048;   // Kaydedilen görselin uzun kenarı
+        private const int ThumbDimension = 480;  // Albüm önizlemesi
 
         public FileService(IWebHostEnvironment environment, ILogger<FileService> logger)
         {
@@ -45,117 +45,210 @@ namespace dugunsalonu.Services
             _logger = logger;
         }
 
+        public long MaxFileSizeBytes => MaxFileSize;
+
         public async Task<string> SaveFileAsync(IFormFile file, string folderName)
+        {
+            var saved = await SaveImageAsync(file, folderName, createThumbnail: false);
+            return saved.PhotoPath;
+        }
+
+        public async Task<SavedImage> SaveImageAsync(IFormFile file, string folderName, bool createThumbnail = true)
         {
             // 1. Null / boş kontrol
             if (file == null || file.Length == 0)
-                throw new ArgumentException("Dosya boş olamaz.");
+                throw new InvalidOperationException("Dosya boş olamaz.");
 
             // 2. Dosya boyutu kontrolü
             if (file.Length > MaxFileSize)
-                throw new InvalidOperationException($"Dosya boyutu çok büyük. Maksimum {MaxFileSize / (1024 * 1024)}MB yüklenebilir.");
+                throw new InvalidOperationException($"\"{SafeName(file.FileName)}\" çok büyük. En fazla {MaxFileSize / (1024 * 1024)} MB yüklenebilir.");
 
-            // 3. Dosya uzantısı kontrolü
+            // 3. Dosya uzantısı kontrolü (istemcinin yeniden boyutlandırdığı dosyalar "blob" adıyla gelebilir → içerik imzasına bakılır)
             string extension = Path.GetExtension(file.FileName);
             if (string.IsNullOrEmpty(extension) || !AllowedExtensions.Contains(extension))
-                throw new InvalidOperationException($"Bu dosya türü desteklenmiyor. İzin verilen: {string.Join(", ", AllowedExtensions)}");
+            {
+                extension = DetectExtension(file) ??
+                    throw new InvalidOperationException($"\"{SafeName(file.FileName)}\" desteklenmiyor. JPG, PNG, GIF veya WEBP yükleyebilirsiniz.");
+            }
 
-            // 4. MIME türü kontrolü
-            if (!AllowedMimeTypes.Contains(file.ContentType))
-                throw new InvalidOperationException($"Geçersiz dosya türü: {file.ContentType}");
+            // 4. Dosya imzası (Magic Bytes) kontrolü — MIME türü istemciden geldiği için güvenilmez, imza esas alınır.
+            if (!IsValidFileSignature(file, extension))
+                throw new InvalidOperationException($"\"{SafeName(file.FileName)}\" geçerli bir resim dosyası değil.");
 
-            // 5. Dosya imzası (Magic Bytes) kontrolü
-            if (!await IsValidFileSignature(file, extension))
-                throw new InvalidOperationException("Dosya içeriği, uzantısıyla eşleşmiyor. Güvenlik nedeniyle reddedildi.");
-
-            // 6. Klasör adını temizle (path traversal önleme)
+            // 5. Klasör adını temizle (path traversal önleme)
             folderName = SanitizeFolderName(folderName);
 
             string uploadsFolder = Path.Combine(_environment.WebRootPath, "uploads", folderName);
-            
-            if (!Directory.Exists(uploadsFolder))
-                Directory.CreateDirectory(uploadsFolder);
+            Directory.CreateDirectory(uploadsFolder);
 
-            string uniqueFileName = Guid.NewGuid().ToString() + ".jpg"; // Force JPG
-            string filePath = Path.Combine(uploadsFolder, uniqueFileName);
+            string baseName = Guid.NewGuid().ToString("N");
+            string fileName = baseName + ".jpg"; // Her zaman JPEG
+            string thumbName = baseName + "_t.jpg";
+            string filePath = Path.Combine(uploadsFolder, fileName);
+            string thumbPath = Path.Combine(uploadsFolder, thumbName);
 
-            // 7. Resmi işle ve kaydet (ImageSharp zararlı dosyaları da filtreler)
+            // 6. Resmi işle ve kaydet (ImageSharp yeniden kodladığı için gömülü zararlı içerik de temizlenir)
             try
             {
-                using (var image = await Image.LoadAsync(file.OpenReadStream()))
+                await using var stream = file.OpenReadStream();
+
+                // Önce yalnızca başlık okunur: devasa piksel sayısı varsa belleğe hiç açılmaz.
+                var info = await Image.IdentifyAsync(stream);
+                if ((long)info.Width * info.Height > MaxPixels)
+                    throw new InvalidOperationException($"\"{SafeName(file.FileName)}\" çözünürlüğü çok yüksek.");
+                stream.Position = 0;
+
+                // Büyük görseller çözülürken küçültülür (bellek tasarrufu). TargetSize küçük görselleri BÜYÜTTÜĞÜ için
+                // yalnızca sınırı aşan görsellerde kullanılır. MaxFrames = 1: animasyonlu GIF/WEBP'de yalnızca ilk kare.
+                var decoderOptions = info.Width > MaxDimension || info.Height > MaxDimension
+                    ? new DecoderOptions { MaxFrames = 1, TargetSize = new Size(MaxDimension, MaxDimension) }
+                    : new DecoderOptions { MaxFrames = 1 };
+
+                using var image = await Image.LoadAsync(decoderOptions, stream);
+
+                // Telefon fotoğrafları EXIF yön bilgisiyle gelir; önce görüntü gerçekten döndürülür.
+                image.Mutate(x => x.AutoOrient());
+
+                if (image.Width > MaxDimension || image.Height > MaxDimension)
                 {
-                    // Resize if larger than 1920x1080 (HD)
-                    int maxWidth = 1920;
-                    int maxHeight = 1080;
-                    
-                    if (image.Width > maxWidth || image.Height > maxHeight)
+                    image.Mutate(x => x.Resize(new ResizeOptions
                     {
-                       image.Mutate(x => x.Resize(new ResizeOptions
-                       {
-                           Size = new Size(maxWidth, maxHeight),
-                           Mode = ResizeMode.Max
-                       }));
-                    }
-
-                    await image.SaveAsJpegAsync(filePath);
+                        Size = new Size(MaxDimension, MaxDimension),
+                        Mode = ResizeMode.Max
+                    }));
                 }
+
+                // Gizlilik: GPS konumu, cihaz bilgisi vb. tüm meta veriler silinir.
+                // JPEG saydamlık desteklemez: saydam PNG/WEBP logolar siyah kutuya dönüşmesin diye beyaz zemine oturtulur.
+                image.Mutate(x => x.BackgroundColor(Color.White));
+
+                image.Metadata.ExifProfile = null;
+                image.Metadata.IptcProfile = null;
+                image.Metadata.XmpProfile = null;
+                image.Metadata.IccProfile = null;
+
+                await image.SaveAsJpegAsync(filePath, new JpegEncoder { Quality = 85 });
+
+                string? thumbWebPath = null;
+                if (createThumbnail)
+                {
+                    if (image.Width > ThumbDimension || image.Height > ThumbDimension)
+                    {
+                        image.Mutate(x => x.Resize(new ResizeOptions
+                        {
+                            Size = new Size(ThumbDimension, ThumbDimension),
+                            Mode = ResizeMode.Max
+                        }));
+                    }
+                    await image.SaveAsJpegAsync(thumbPath, new JpegEncoder { Quality = 78 });
+                    thumbWebPath = $"/uploads/{folderName}/{thumbName}";
+                }
+
+                _logger.LogInformation("Görsel kaydedildi: {FileName}, Orijinal: {Size}KB, Klasör: {Folder}",
+                    fileName, file.Length / 1024, folderName);
+
+                return new SavedImage($"/uploads/{folderName}/{fileName}", thumbWebPath);
             }
-            catch (Exception ex) when (ex is not InvalidOperationException)
+            catch (InvalidOperationException)
             {
-                _logger.LogWarning("Geçersiz resim dosyası yükleme girişimi. Hata: {Error}", ex.Message);
-                throw new InvalidOperationException("Yüklenen dosya geçerli bir resim değil.");
+                TryDelete(filePath);
+                TryDelete(thumbPath);
+                throw;
             }
-
-            _logger.LogInformation("Dosya başarıyla yüklendi: {FileName}, Boyut: {Size}KB, Klasör: {Folder}",
-                uniqueFileName, file.Length / 1024, folderName);
-
-            return $"/uploads/{folderName}/{uniqueFileName}";
+            catch (Exception ex)
+            {
+                TryDelete(filePath);
+                TryDelete(thumbPath);
+                _logger.LogWarning("Geçersiz resim dosyası yükleme girişimi. Hata: {Error}", ex.Message);
+                throw new InvalidOperationException($"\"{SafeName(file.FileName)}\" işlenemedi. Lütfen farklı bir fotoğraf deneyin.");
+            }
         }
 
-        public void DeleteFile(string filePath)
+        public void DeleteFile(string? filePath)
         {
             if (string.IsNullOrEmpty(filePath)) return;
 
-            // Path traversal koruması
-            string cleanPath = filePath.TrimStart('/').Replace("..", "");
-            string fullPath = Path.Combine(_environment.WebRootPath, cleanPath);
+            string cleanPath = filePath.TrimStart('/', '\\');
+            string uploadsRoot = Path.GetFullPath(Path.Combine(_environment.WebRootPath, "uploads"));
+            string resolvedPath = Path.GetFullPath(Path.Combine(_environment.WebRootPath, cleanPath));
 
-            // Dosyanın wwwroot/uploads altında olduğundan emin ol
-            string uploadsRoot = Path.Combine(_environment.WebRootPath, "uploads");
-            string resolvedPath = Path.GetFullPath(fullPath);
-            string resolvedUploadsRoot = Path.GetFullPath(uploadsRoot);
-
-            if (!resolvedPath.StartsWith(resolvedUploadsRoot, StringComparison.OrdinalIgnoreCase))
+            // Dosyanın wwwroot/uploads altında olduğundan emin ol (path traversal koruması)
+            if (!resolvedPath.StartsWith(uploadsRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
             {
                 _logger.LogWarning("Path traversal girişimi engellendi: {Path}", filePath);
                 return;
             }
 
-            if (File.Exists(resolvedPath))
-            {
-                File.Delete(resolvedPath);
+            if (TryDelete(resolvedPath))
                 _logger.LogInformation("Dosya silindi: {Path}", resolvedPath);
+        }
+
+        private bool TryDelete(string physicalPath)
+        {
+            try
+            {
+                if (File.Exists(physicalPath))
+                {
+                    File.Delete(physicalPath);
+                    return true;
+                }
             }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Dosya silinemedi: {Path}", physicalPath);
+            }
+            return false;
+        }
+
+        private static string SafeName(string? name)
+        {
+            var n = Path.GetFileName(name ?? "dosya");
+            return n.Length > 40 ? n[..37] + "..." : n;
+        }
+
+        private static byte[] ReadHeader(IFormFile file, int count)
+        {
+            using var stream = file.OpenReadStream();
+            var buffer = new byte[count];
+            int read = 0, n;
+            while (read < count && (n = stream.Read(buffer, read, count - read)) > 0) read += n;
+            return buffer.Take(read).ToArray();
+        }
+
+        /// <summary>Uzantı yoksa/yanlışsa içerik imzasından uzantıyı tahmin eder.</summary>
+        private static string? DetectExtension(IFormFile file)
+        {
+            var header = ReadHeader(file, 12);
+            foreach (var (ext, sigs) in FileSignatures)
+            {
+                if (sigs.Any(sig => header.Length >= sig.Length && header.Take(sig.Length).SequenceEqual(sig)))
+                    return ext;
+            }
+            return null;
         }
 
         /// <summary>
-        /// Dosyanın gerçek içeriğinin uzantısıyla eşleşip eşleşmediğini kontrol eder (Magic Bytes)
+        /// Dosyanın gerçek içeriğinin uzantısıyla eşleşip eşleşmediğini kontrol eder (Magic Bytes).
         /// </summary>
-        private static async Task<bool> IsValidFileSignature(IFormFile file, string extension)
+        private static bool IsValidFileSignature(IFormFile file, string extension)
         {
-            extension = extension.ToLowerInvariant();
             if (!FileSignatures.TryGetValue(extension, out var signatures))
                 return false;
 
-            using var reader = new BinaryReader(file.OpenReadStream());
-            var headerBytes = reader.ReadBytes(signatures.Max(s => s.Length));
-            
-            // Stream'i başa sar
-            file.OpenReadStream().Position = 0;
+            var headerBytes = ReadHeader(file, 12);
 
-            return signatures.Any(signature =>
+            bool match = signatures.Any(signature =>
                 headerBytes.Length >= signature.Length &&
                 headerBytes.Take(signature.Length).SequenceEqual(signature));
+
+            // WEBP: RIFF....WEBP
+            if (match && extension.Equals(".webp", StringComparison.OrdinalIgnoreCase))
+            {
+                match = headerBytes.Length >= 12 &&
+                        headerBytes[8] == (byte)'W' && headerBytes[9] == (byte)'E' &&
+                        headerBytes[10] == (byte)'B' && headerBytes[11] == (byte)'P';
+            }
+            return match;
         }
 
         /// <summary>
@@ -163,10 +256,8 @@ namespace dugunsalonu.Services
         /// </summary>
         private static string SanitizeFolderName(string folderName)
         {
-            // Path traversal ve zararlı karakter temizliği
-            return System.Text.RegularExpressions.Regex.Replace(
-                folderName.Replace("..", "").Replace("/", "").Replace("\\", ""),
-                @"[^a-zA-Z0-9_-]", "");
+            var clean = System.Text.RegularExpressions.Regex.Replace(folderName ?? "", @"[^a-zA-Z0-9_-]", "");
+            return string.IsNullOrEmpty(clean) ? "misc" : clean;
         }
     }
 }

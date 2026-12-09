@@ -1,145 +1,388 @@
-@model List<dugunsalonu.Models.GuestEntry>
+@model AdminModerationViewModel
 @{
-    ViewData["Title"] = "Moderasyon - " + ViewBag.EventName;
+    ViewData["Title"] = "Moderasyon";
+    var tr = CultureInfo.GetCultureInfo("tr-TR");
+    var evt = Model.Event;
+    var hasItems = Model.Items.Count > 0;
 }
 
-<div class="container mt-4">
-    @Html.AntiForgeryToken()
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2>Moderasyon: <span class="text-primary">@ViewBag.EventName</span></h2>
+@section Styles {
+    <style>
+        .kw-mod-card { display: flex; flex-direction: column; overflow: hidden; outline: none; transition: box-shadow .15s ease, transform .15s ease; }
+        .kw-mod-card:focus-visible { box-shadow: 0 0 0 3px rgba(var(--kw-primary-rgb), .5); }
+        .kw-mod-media { display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 0; background: #f1eff7; cursor: zoom-in; position: relative; }
+        .kw-mod-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .kw-mod-media::after { content: "\F62C"; font-family: "bootstrap-icons"; position: absolute; right: .5rem; bottom: .5rem; background: rgba(31,29,43,.6); color: #fff; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: .9rem; }
+        .kw-mod-message { aspect-ratio: 4 / 3; padding: 1.25rem; background: linear-gradient(135deg, rgba(102,126,234,.12), rgba(118,75,162,.16)); display: flex; flex-direction: column; gap: .4rem; overflow: hidden; }
+        .kw-mod-message .bi { font-size: 1.6rem; color: var(--kw-primary); }
+        .kw-mod-message p { margin: 0; font-size: 1rem; line-height: 1.45; color: var(--kw-text); overflow-wrap: anywhere; overflow-y: auto; white-space: pre-line; }
+        .kw-mod-body { padding: .85rem 1rem .5rem; flex: 1; display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
+        .kw-mod-name { font-size: .95rem; }
+        .kw-mod-caption { margin: 0; font-size: .9rem; color: var(--kw-text); overflow-wrap: anywhere; white-space: pre-line; max-height: 6.5em; overflow-y: auto; }
+        .kw-mod-type { font-size: .75rem; color: var(--kw-muted); font-weight: 600; margin-top: auto; }
+        .kw-mod-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; padding: .5rem 1rem 1rem; }
+        .kw-mod-approve { background: #198754; color: #fff; }
+        .kw-mod-approve:hover { background: #157347; color: #fff; }
+        .kw-mod-reject { background: #fff; color: #b02a37; border-color: rgba(220,53,69,.35); }
+        .kw-mod-reject:hover { background: rgba(220,53,69,.07); color: #b02a37; }
+        .kw-mod-col { transition: opacity .2s ease, transform .2s ease; }
+        .kw-mod-col.kw-leaving { opacity: 0; transform: scale(.96); pointer-events: none; }
+        .kw-mod-col.kw-entering { animation: kw-mod-in .3s ease-out; }
+        @@keyframes kw-mod-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+        #kwZoomModal .modal-content { background: #111; border: 0; border-radius: var(--kw-radius); }
+        #kwZoomModal img { max-height: 80vh; width: 100%; object-fit: contain; }
+        .kw-kbd { display: inline-block; border: 1px solid var(--kw-border); border-bottom-width: 2px; border-radius: 6px; padding: 0 .35rem; font-size: .75rem; background: #fff; }
+    </style>
+}
+
+@Html.AntiForgeryToken()
+
+<div class="kw-page-head">
+    <div>
+        <h2>Moderasyon</h2>
+        <p class="kw-sub"><span id="mod-count">@Model.Items.Count</span> içerik onay bekliyor · <span class="text-nowrap"><span id="mod-approved-count">@Model.ApprovedCount</span> yayında</span></p>
+    </div>
+    <div class="kw-actions">
+        <button type="button" class="kw-btn kw-btn-sm kw-mod-approve" id="btn-approve-all" disabled="@(!hasItems)">
+            <i class="bi bi-check-all" aria-hidden="true"></i> Hepsini onayla
+        </button>
+        <button type="button" class="kw-btn kw-btn-sm kw-mod-reject" id="btn-reject-all" disabled="@(!hasItems)">
+            <i class="bi bi-trash" aria-hidden="true"></i> Hepsini reddet
+        </button>
+        <a href="@Model.SlideshowUrl" target="_blank" rel="noopener" class="kw-btn kw-btn-outline kw-btn-sm">
+            <i class="bi bi-display" aria-hidden="true"></i> Slayt gösterisi
+        </a>
+    </div>
+</div>
+
+@if (!evt.RequireModeration)
+{
+    <div class="alert alert-info d-flex gap-2 align-items-start" role="note">
+        <i class="bi bi-lightning-charge fs-5" aria-hidden="true"></i>
         <div>
-            <button onclick="approveAll()" class="btn btn-success me-2" id="btn-approve-all" @(Model.Any() ? "" : "disabled")>
-                <i class="bi bi-check-all"></i> Hepsini Onayla
-            </button>
-            <button onclick="rejectAll()" class="btn btn-danger me-2" id="btn-reject-all" @(Model.Any() ? "" : "disabled")>
-                <i class="bi bi-trash"></i> Hepsini Reddet
-            </button>
-            <a asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Geri Dön</a>
+            <strong>Otomatik onay açık.</strong> Yeni yüklemeler doğrudan yayınlanır; burada yalnızca daha önce gelen bekleyenler görünür.
+            <a asp-action="EditEvent" asp-route-id="@evt.Id">Ayarlardan değiştir</a>
         </div>
     </div>
+}
 
-    @if (!Model.Any())
+<p class="small text-muted d-none d-md-block mb-3">
+    <i class="bi bi-keyboard me-1" aria-hidden="true"></i>
+    Klavye: bir kartı seçip <span class="kw-kbd">A</span> onayla, <span class="kw-kbd">R</span> reddet. Fotoğrafa tıklayarak büyütebilirsin.
+</p>
+
+<div class="row g-3" id="moderation-grid" aria-live="polite">
+    @foreach (var item in Model.Items)
     {
-        <div class="alert alert-info" id="empty-moderation-alert">
-            <i class="bi bi-info-circle"></i> Onay bekleyen fotoğraf yok.
+        var who = string.IsNullOrWhiteSpace(item.GuestName) ? "Misafir" : item.GuestName.Trim();
+        var hasPhoto = !string.IsNullOrEmpty(item.PhotoPath);
+        <div class="col-12 col-sm-6 col-lg-4 col-xxl-3 kw-mod-col" data-id="@item.Id">
+            <article class="kw-card kw-mod-card h-100" tabindex="0" aria-label="@who tarafından gönderilen @(hasPhoto ? "fotoğraf" : "mesaj")">
+                @if (hasPhoto)
+                {
+                    <button type="button" class="kw-mod-media" data-zoom="@item.PhotoPath" data-zoom-alt="@who tarafından gönderilen fotoğraf" aria-label="Fotoğrafı büyüt">
+                        <img src="@item.DisplayThumb" alt="@who tarafından gönderilen fotoğraf" loading="lazy" />
+                    </button>
+                }
+                else
+                {
+                    <div class="kw-mod-message">
+                        <i class="bi bi-chat-quote" aria-hidden="true"></i>
+                        <p>@item.Message</p>
+                    </div>
+                }
+                <div class="kw-mod-body">
+                    <div class="d-flex justify-content-between align-items-center gap-2">
+                        <strong class="kw-mod-name text-truncate">@who</strong>
+                        <small class="text-muted flex-shrink-0" title="@item.UploadedAt.ToString("d MMMM yyyy HH:mm", tr)">@item.UploadedAt.ToString("HH:mm", tr)</small>
+                    </div>
+                    @if (hasPhoto && !string.IsNullOrWhiteSpace(item.Message))
+                    {
+                        <p class="kw-mod-caption">@item.Message</p>
+                    }
+                    <span class="kw-mod-type"><i class="bi @(hasPhoto ? "bi-image" : "bi-chat-text")" aria-hidden="true"></i> @(hasPhoto ? "Fotoğraf" : "Mesaj")</span>
+                </div>
+                <div class="kw-mod-actions">
+                    <button type="button" class="kw-btn kw-btn-sm kw-mod-approve" data-action="Approve" aria-label="@who içeriğini onayla"><i class="bi bi-check-lg" aria-hidden="true"></i> Onayla</button>
+                    <button type="button" class="kw-btn kw-btn-sm kw-mod-reject" data-action="Reject" aria-label="@who içeriğini reddet"><i class="bi bi-x-lg" aria-hidden="true"></i> Reddet</button>
+                </div>
+            </article>
         </div>
     }
+</div>
 
-    <div class="row" id="moderation-grid">
-        @foreach (var item in Model)
-        {
-            <div class="col-md-4 col-lg-3 mb-4" id="card-@item.Id">
-                <div class="card h-100 shadow-sm">
-                    <div style="height: 200px; overflow: hidden;" class="bg-light d-flex align-items-center justify-content-center">
-                         <img src="@item.PhotoPath" class="card-img-top" style="object-fit: contain; max-height: 100%; width: 100%;" alt="User Photo">
-                    </div>
-                   
-                    <div class="card-body">
-                        <h6 class="card-title">@item.GuestName</h6>
-                        <p class="card-text small text-muted">"@item.Message"</p>
-                        <small class="text-muted">@item.UploadedAt.ToString("HH:mm")</small>
-                    </div>
-                    <div class="card-footer bg-white border-top-0 d-flex justify-content-between">
-                        <button onclick="approve('@item.Id')" class="btn btn-success btn-sm w-45">
-                            <i class="bi bi-check-lg"></i> Onayla
-                        </button>
-                        <button onclick="reject('@item.Id')" class="btn btn-danger btn-sm w-45">
-                            <i class="bi bi-x-lg"></i> Reddet
-                        </button>
-                    </div>
-                </div>
+<div id="mod-empty" class="kw-card kw-empty" hidden="@hasItems">
+    <i class="bi bi-inboxes" aria-hidden="true"></i>
+    <h3 class="h5 fw-bold text-dark">Onay bekleyen içerik yok</h3>
+    <p class="mb-3">Misafirlerin yeni bir şey yüklediğinde burada otomatik olarak görünecek; sayfayı yenilemene gerek yok.</p>
+    <div class="kw-actions justify-content-center">
+        <a asp-action="Album" asp-route-id="@evt.Id" class="kw-btn kw-btn-outline kw-btn-sm"><i class="bi bi-images" aria-hidden="true"></i> Albüme git</a>
+        <a asp-action="Index" asp-route-id="@evt.Id" class="kw-btn kw-btn-outline kw-btn-sm"><i class="bi bi-qr-code" aria-hidden="true"></i> QR ve paylaşım</a>
+    </div>
+</div>
+
+@* Fotoğraf büyütme *@
+<div class="modal fade" id="kwZoomModal" tabindex="-1" aria-label="Fotoğraf önizleme" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content">
+            <div class="modal-header border-0 py-2">
+                <button type="button" class="btn-close btn-close-white ms-auto" data-bs-dismiss="modal" aria-label="Kapat"></button>
             </div>
-        }
+            <div class="modal-body pt-0 text-center">
+                <img id="kwZoomImg" src="" alt="" />
+            </div>
+        </div>
     </div>
 </div>
 
 @section Scripts {
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
     <script>
-        var eventId = '@ViewBag.EventId';
-        function getToken() {
-            return $('input[name="__RequestVerificationToken"]').val();
-        }
-        function approve(id) {
-            $.post('/Admin/Approve/' + id, { __RequestVerificationToken: getToken() })
-                .done(function() { 
-                    $('#card-' + id).fadeOut(); 
-                    checkButtons();
-                })
-                .fail(function() { alert('Onaylama başarısız. Sayfayı yenileyip tekrar deneyin.'); });
-        }
-        function reject(id) {
-            if (!confirm('Kalıcı olarak silinecek. Emin misiniz?')) return;
-            $.post('/Admin/Reject/' + id, { __RequestVerificationToken: getToken() })
-                .done(function() { 
-                    $('#card-' + id).fadeOut(); 
-                    checkButtons();
-                })
-                .fail(function() { alert('Reddetme başarısız. Sayfayı yenileyip tekrar deneyin.'); });
-        }
-        function approveAll() {
-            if (!confirm('Tüm bekleyen fotoğrafları onaylamak istediğinize emin misiniz?')) return;
-            $.post('/Admin/ApproveAll/' + eventId, { __RequestVerificationToken: getToken() })
-                .done(function() { location.reload(); })
-                .fail(function() { alert('İşlem başarısız.'); });
-        }
-        function rejectAll() {
-            if (!confirm('Tüm bekleyen fotoğrafları reddetmek (silmek) istediğinize emin misiniz?')) return;
-            $.post('/Admin/RejectAll/' + eventId, { __RequestVerificationToken: getToken() })
-                .done(function() { location.reload(); })
-                .fail(function() { alert('İşlem başarısız.'); });
-        }
-        function checkButtons() {
-            setTimeout(function() {
-                var count = $('#moderation-grid').find('[id^="card-"]:visible').length;
-                if (count === 0) {
-                    $('#btn-approve-all, #btn-reject-all').prop('disabled', true);
-                    $('#empty-moderation-alert').fadeIn();
-                } else {
-                    $('#btn-approve-all, #btn-reject-all').prop('disabled', false);
-                    $('#empty-moderation-alert').hide();
+        (function () {
+            var eventId = @Json.Serialize(evt.Id);
+            var grid = document.getElementById('moderation-grid');
+            var empty = document.getElementById('mod-empty');
+            var countEl = document.getElementById('mod-count');
+            var btnApproveAll = document.getElementById('btn-approve-all');
+            var btnRejectAll = document.getElementById('btn-reject-all');
+            var busy = new Set();
+            var bulkBusy = false;
+
+            function el(tag, cls, text) {
+                var e = document.createElement(tag);
+                if (cls) e.className = cls;
+                if (text != null) e.textContent = text;
+                return e;
+            }
+            function icon(cls) { var i = el('i', 'bi ' + cls); i.setAttribute('aria-hidden', 'true'); return i; }
+            // Yalnızca aynı sitedeki göreli yollar (ör. /uploads/...) kabul edilir.
+            function safePath(p) { return typeof p === 'string' && /^\/(?!\/)/.test(p) ? p : null; }
+            function liveCols() { return Array.prototype.slice.call(grid.querySelectorAll('.kw-mod-col:not(.kw-leaving)')); }
+            function findCol(id) {
+                return liveCols().concat(Array.prototype.slice.call(grid.querySelectorAll('.kw-mod-col.kw-leaving')))
+                    .filter(function (c) { return c.getAttribute('data-id') === id; })[0] || null;
+            }
+
+            function updateState() {
+                var n = liveCols().length;
+                countEl.textContent = n;
+                empty.hidden = n > 0;
+                btnApproveAll.disabled = btnRejectAll.disabled = (n === 0 || bulkBusy);
+            }
+
+            var approvedEl = document.getElementById('mod-approved-count');
+            function bumpApproved(delta) {
+                if (!approvedEl) return;
+                approvedEl.textContent = Math.max(0, (parseInt(approvedEl.textContent, 10) || 0) + delta);
+            }
+
+            function removeCard(id) {
+                var col = findCol(id);
+                if (!col || col.classList.contains('kw-leaving')) return;
+                var hadFocus = col.contains(document.activeElement);
+                var next = col.nextElementSibling || col.previousElementSibling;
+                col.classList.add('kw-leaving');
+                updateState();
+                setTimeout(function () { col.remove(); }, 220);
+                if (hadFocus && next) {
+                    var card = next.querySelector('.kw-mod-card');
+                    if (card) card.focus();
                 }
-            }, 500);
-        }
-        function renderCard(item) {
-            return '<div class="col-md-4 col-lg-3 mb-4" id="card-' + item.id + '">' +
-                '<div class="card h-100 shadow-sm">' +
-                '<div style="height: 200px; overflow: hidden;" class="bg-light d-flex align-items-center justify-content-center">' +
-                '<img src="' + (item.photoPath || '') + '" class="card-img-top" style="object-fit: contain; max-height: 100%; width: 100%;" alt="User Photo">' +
-                '</div><div class="card-body">' +
-                '<h6 class="card-title">' + (item.guestName || 'Misafir') + '</h6>' +
-                '<p class="card-text small text-muted">"' + (item.message || '') + '"</p>' +
-                '<small class="text-muted">' + (item.uploadedAt || '') + '</small>' +
-                '</div><div class="card-footer bg-white border-top-0 d-flex justify-content-between">' +
-                '<button onclick="approve(\'' + item.id + '\')" class="btn btn-success btn-sm w-45"><i class="bi bi-check-lg"></i> Onayla</button>' +
-                '<button onclick="reject(\'' + item.id + '\')" class="btn btn-danger btn-sm w-45"><i class="bi bi-x-lg"></i> Reddet</button>' +
-                '</div></div></div>';
-        }
-        function refreshPendingItems() {
-            $.getJSON('/Admin/ModerationItems/' + eventId, function(items) {
-                var grid = $('#moderation-grid');
-                var existingIds = {};
-                grid.find('[id^="card-"]').each(function() { existingIds[$(this).attr('id')] = true; });
-                var added = false;
-                items.forEach(function(item) {
-                    var cid = 'card-' + item.id;
-                    if (!existingIds[cid]) {
-                        var card = renderCard({ id: item.id, photoPath: item.photoPath, message: item.message, guestName: item.guestName, uploadedAt: item.uploadedAt });
-                        grid.prepend(card);
-                        added = true;
-                    }
+            }
+
+            function actionButton(action, cls, iconCls, label, who) {
+                var b = el('button', 'kw-btn kw-btn-sm ' + cls);
+                b.type = 'button';
+                b.setAttribute('data-action', action);
+                b.setAttribute('aria-label', who + (action === 'Approve' ? ' içeriğini onayla' : ' içeriğini reddet'));
+                b.appendChild(icon(iconCls));
+                b.appendChild(document.createTextNode(' ' + label));
+                return b;
+            }
+
+            // Canlı eklenen kartlar yalnızca DOM API'leri ve textContent ile oluşturulur (XSS'e kapalı).
+            function buildCard(item) {
+                var who = (item.guestName || '').trim() || 'Misafir';
+                var photo = safePath(item.photoPath);
+                var thumb = safePath(item.thumbnailPath) || photo;
+                var message = (item.message || '').trim();
+
+                var col = el('div', 'col-12 col-sm-6 col-lg-4 col-xxl-3 kw-mod-col kw-entering');
+                col.setAttribute('data-id', String(item.id));
+                var card = el('article', 'kw-card kw-mod-card h-100');
+                card.tabIndex = 0;
+                card.setAttribute('aria-label', who + ' tarafından gönderilen ' + (photo ? 'fotoğraf' : 'mesaj'));
+
+                if (photo) {
+                    var media = el('button', 'kw-mod-media');
+                    media.type = 'button';
+                    media.setAttribute('data-zoom', photo);
+                    media.setAttribute('data-zoom-alt', who + ' tarafından gönderilen fotoğraf');
+                    media.setAttribute('aria-label', 'Fotoğrafı büyüt');
+                    var img = el('img');
+                    img.src = thumb;
+                    img.alt = who + ' tarafından gönderilen fotoğraf';
+                    img.loading = 'lazy';
+                    media.appendChild(img);
+                    card.appendChild(media);
+                } else {
+                    var box = el('div', 'kw-mod-message');
+                    box.appendChild(icon('bi-chat-quote'));
+                    box.appendChild(el('p', null, message));
+                    card.appendChild(box);
+                }
+
+                var body = el('div', 'kw-mod-body');
+                var head = el('div', 'd-flex justify-content-between align-items-center gap-2');
+                head.appendChild(el('strong', 'kw-mod-name text-truncate', who));
+                head.appendChild(el('small', 'text-muted flex-shrink-0', item.uploadedAt || ''));
+                body.appendChild(head);
+                if (photo && message) body.appendChild(el('p', 'kw-mod-caption', message));
+                var type = el('span', 'kw-mod-type');
+                type.appendChild(icon(photo ? 'bi-image' : 'bi-chat-text'));
+                type.appendChild(document.createTextNode(photo ? ' Fotoğraf' : ' Mesaj'));
+                body.appendChild(type);
+                card.appendChild(body);
+
+                var actions = el('div', 'kw-mod-actions');
+                actions.appendChild(actionButton('Approve', 'kw-mod-approve', 'bi-check-lg', 'Onayla', who));
+                actions.appendChild(actionButton('Reject', 'kw-mod-reject', 'bi-x-lg', 'Reddet', who));
+                card.appendChild(actions);
+                col.appendChild(card);
+                return col;
+            }
+
+            function readJson(r) {
+                return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d || {} }; });
+            }
+
+            function act(col, action) {
+                var id = col.getAttribute('data-id');
+                if (busy.has(id) || bulkBusy || col.classList.contains('kw-leaving')) return;
+                busy.add(id);
+                var buttons = col.querySelectorAll('.kw-mod-actions button');
+                var clicked = col.querySelector('[data-action="' + action + '"]');
+                var original = clicked.innerHTML;
+                buttons.forEach(function (b) { b.disabled = true; });
+                clicked.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-label="İşleniyor"></span>';
+
+                kwFetch('/Admin/' + action + '/' + encodeURIComponent(id), { method: 'POST' })
+                    .then(readJson)
+                    .then(function (res) {
+                        if (res.ok && res.data.success !== false) {
+                            removeCard(id);
+                            if (action === 'Approve' && !res.data.alreadyHandled) bumpApproved(1);
+                            if (action === 'Approve') kwToast(res.data.alreadyHandled ? 'Bu içerik zaten onaylanmıştı.' : 'Onaylandı ve yayınlandı.', 'success', 2000);
+                            else kwToast('Reddedildi ve silindi.', 'success', 2000);
+                        } else if (res.status === 404) {
+                            removeCard(id);
+                            kwToast(res.data.error || 'Bu içerik artık mevcut değil.', 'warning');
+                        } else {
+                            throw new Error(res.data.error || '');
+                        }
+                    })
+                    .catch(function (err) {
+                        kwToast((err && err.message) || 'İşlem tamamlanamadı. Bağlantını kontrol edip tekrar dene.', 'error');
+                        buttons.forEach(function (b) { b.disabled = false; });
+                        clicked.innerHTML = original;
+                    })
+                    .finally(function () { busy.delete(id); });
+            }
+
+            function bulk(action) {
+                if (bulkBusy) return;
+                var cols = liveCols().filter(function (c) { return !busy.has(c.getAttribute('data-id')); });
+                if (!cols.length) return;
+                var n = cols.length;
+                var approve = action === 'ApproveAll';
+                kwConfirm({
+                    title: approve ? 'Hepsini onayla' : 'Hepsini reddet',
+                    message: approve
+                        ? 'Ekrandaki ' + n + ' içerik onaylanıp albümde ve slayt gösterisinde yayınlanacak.'
+                        : 'Ekrandaki ' + n + ' içerik reddedilip kalıcı olarak silinecek. Bu işlem geri alınamaz.',
+                    confirmText: approve ? n + ' içeriği onayla' : n + ' içeriği sil',
+                    danger: !approve
+                }).then(function (ok) {
+                    if (!ok) return;
+                    bulkBusy = true;
+                    updateState();
+                    var form = new FormData();
+                    cols.forEach(function (c) { form.append('ids', c.getAttribute('data-id')); });
+                    return kwFetch('/Admin/' + action + '/' + encodeURIComponent(eventId), { method: 'POST', body: form })
+                        .then(readJson)
+                        .then(function (res) {
+                            if (!res.ok || res.data.success === false) throw new Error(res.data.error || '');
+                            cols.forEach(function (c) { removeCard(c.getAttribute('data-id')); });
+                            var count = res.data.count != null ? res.data.count : n;
+                            if (approve) bumpApproved(count);
+                            kwToast(approve ? count + ' içerik onaylandı ve yayınlandı.' : count + ' içerik reddedildi.', 'success');
+                        });
+                }).catch(function (err) {
+                    kwToast((err && err.message) || 'Toplu işlem tamamlanamadı. Lütfen tekrar dene.', 'error');
+                }).finally(function () {
+                    bulkBusy = false;
+                    updateState();
                 });
-                if (added) {
-                    $('#empty-moderation-alert').hide();
-                    checkButtons();
+            }
+
+            // ---- Canlı senkronizasyon ----
+            var refreshTimer = null;
+            function refresh() {
+                return kwFetch('/Admin/ModerationItems/' + encodeURIComponent(eventId))
+                    .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+                    .then(function (items) {
+                        var ids = new Set(items.map(function (i) { return String(i.id); }));
+                        // Başka sekmede/cihazda işlenenler kaldırılır
+                        liveCols().forEach(function (c) {
+                            var id = c.getAttribute('data-id');
+                            if (!ids.has(id) && !busy.has(id)) removeCard(id);
+                        });
+                        // Yeni gelenler en üste (liste yeniden eskiye sıralı)
+                        var added = 0;
+                        items.slice().reverse().forEach(function (item) {
+                            if (!findCol(String(item.id))) { grid.prepend(buildCard(item)); added++; }
+                        });
+                        if (added) kwToast(added === 1 ? 'Yeni bir içerik onay bekliyor.' : added + ' yeni içerik onay bekliyor.', 'info', 2500);
+                        updateState();
+                    })
+                    .catch(function () { });
+            }
+            function scheduleRefresh() {
+                clearTimeout(refreshTimer);
+                refreshTimer = setTimeout(refresh, 300);
+            }
+            document.addEventListener('kw:pending', scheduleRefresh);
+            document.addEventListener('kw:reconnected', scheduleRefresh);
+            if (window.kwAdminHub) {
+                window.kwAdminHub.on('EntryHandled', function (id) { if (!busy.has(String(id))) removeCard(String(id)); });
+            }
+            // Canlı bağlantı kurulamazsa yedek olarak dakikada bir yenile
+            setInterval(function () { if (!document.hidden) refresh(); }, 60000);
+            document.addEventListener('visibilitychange', function () { if (!document.hidden) scheduleRefresh(); });
+
+            // ---- Etkileşimler ----
+            grid.addEventListener('click', function (e) {
+                var btn = e.target.closest('[data-action]');
+                if (btn) { act(btn.closest('.kw-mod-col'), btn.getAttribute('data-action')); return; }
+                var zoom = e.target.closest('[data-zoom]');
+                if (zoom) {
+                    var img = document.getElementById('kwZoomImg');
+                    img.src = zoom.getAttribute('data-zoom');
+                    img.alt = zoom.getAttribute('data-zoom-alt') || 'Fotoğraf';
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('kwZoomModal')).show();
                 }
             });
-        }
-        if (eventId) {
-            var conn = new signalR.HubConnectionBuilder().withUrl("/adminHub").build();
-            conn.on("NewPendingItems", function() { refreshPendingItems(); });
-            conn.start().then(function() { conn.invoke("JoinEventGroup", eventId).catch(function() {}); });
-        }
+            grid.addEventListener('keydown', function (e) {
+                if (!e.target.classList || !e.target.classList.contains('kw-mod-card') || e.ctrlKey || e.metaKey || e.altKey) return;
+                var key = e.key.toLowerCase();
+                if (key === 'a') { e.preventDefault(); act(e.target.closest('.kw-mod-col'), 'Approve'); }
+                else if (key === 'r') { e.preventDefault(); act(e.target.closest('.kw-mod-col'), 'Reject'); }
+            });
+            document.getElementById('kwZoomModal').addEventListener('hidden.bs.modal', function () {
+                document.getElementById('kwZoomImg').removeAttribute('src');
+            });
+            btnApproveAll.addEventListener('click', function () { bulk('ApproveAll'); });
+            btnRejectAll.addEventListener('click', function () { bulk('RejectAll'); });
+            updateState();
+        })();
     </script>
 }

@@ -1,0 +1,79 @@
+@{
+    Layout = null;
+    var code = ViewData["StatusCode"] as int? ?? 404;
+    var isGuestPath = ViewData["IsGuestPath"] is true;
+
+    string title, text, icon;
+    switch (code)
+    {
+        case 404 when isGuestPath:
+            title = "Bu etkinlik bulunamadı";
+            text = "Albüm linki hatalı olabilir ya da etkinlik sahibi albümü kaldırmış olabilir. Lütfen size gönderilen linki veya QR kodu tekrar kontrol edin.";
+            icon = "bi-qr-code-scan";
+            break;
+        case 404:
+            title = "Aradığınız sayfa bulunamadı";
+            text = "Sayfa taşınmış, silinmiş ya da adres yanlış yazılmış olabilir.";
+            icon = "bi-compass";
+            break;
+        case 401:
+        case 403:
+            title = "Bu sayfaya erişim izniniz yok";
+            text = "Bu içerik başka bir hesaba ait olabilir. Doğru hesapla giriş yaptığınızdan emin olun.";
+            icon = "bi-shield-lock";
+            break;
+        case 413:
+            title = "Dosya çok büyük";
+            text = "Gönderdiğiniz dosya izin verilen boyutu aşıyor. Lütfen daha küçük bir dosya deneyin.";
+            icon = "bi-file-earmark-x";
+            break;
+        case 429:
+            title = "Çok fazla istek gönderildi";
+            text = "Kısa sürede çok fazla işlem yaptınız. Lütfen bir dakika bekleyip tekrar deneyin.";
+            icon = "bi-hourglass-split";
+            break;
+        case >= 500:
+            title = "Bir şeyler ters gitti";
+            text = "Beklenmeyen bir sorun oluştu. Lütfen birkaç saniye sonra tekrar deneyin.";
+            icon = "bi-cloud-lightning-rain";
+            break;
+        default:
+            title = "İstek işlenemedi";
+            text = "Bu isteği şu anda tamamlayamadık. Lütfen sayfayı yenileyip tekrar deneyin.";
+            icon = "bi-exclamation-circle";
+            break;
+    }
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>@title | KarWed</title>
+    <partial name="_BrandHead" />
+    <partial name="_StatusPageStyles" />
+</head>
+<body class="kw-status-page">
+    <main class="kw-status-card" role="main">
+        <a class="kw-brand kw-brand-gradient fs-4 mb-4" href="/">KarWed</a>
+        <div class="kw-status-icon" aria-hidden="true"><i class="bi @icon"></i></div>
+        <p class="kw-status-code">Hata @code</p>
+        <h1>@title</h1>
+        <p class="kw-status-text">@text</p>
+        <div class="d-flex flex-column flex-sm-row gap-2 justify-content-center">
+            <button type="button" class="kw-btn kw-btn-outline" onclick="history.length > 1 ? history.back() : (location.href = '/')">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Geri dön
+            </button>
+            @if (code is 401 or 403)
+            {
+                <a class="kw-btn kw-btn-primary" href="/Admin/Index"><i class="bi bi-grid-1x2" aria-hidden="true"></i> Panelime git</a>
+            }
+            else
+            {
+                <a class="kw-btn kw-btn-primary" href="/"><i class="bi bi-house" aria-hidden="true"></i> Ana sayfaya dön</a>
+            }
+        </div>
+    </main>
+</body>
+</html>

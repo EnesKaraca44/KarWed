@@ -1,0 +1,31 @@
+@{
+    ViewData["Title"] = "Erişim Engellendi";
+    var signedIn = SignInManager.IsSignedIn(User);
+}
+
+<div class="text-center">
+    <div class="kw-auth-icon danger" aria-hidden="true"><i class="bi bi-shield-x"></i></div>
+    <h1>Bu sayfaya erişiminiz yok</h1>
+    <p class="kw-auth-lead">
+        Görüntülemeye çalıştığınız sayfa başka bir hesaba ait olabilir.
+        @if (signedIn)
+        {
+            <text>Doğru hesapla giriş yaptığınızdan emin olun.</text>
+        }
+    </p>
+
+    <div class="d-grid gap-2">
+        @if (signedIn)
+        {
+            <a asp-controller="Admin" asp-action="Index" class="kw-btn kw-btn-primary"><i class="bi bi-grid" aria-hidden="true"></i> Panelime dön</a>
+            <form asp-controller="Account" asp-action="Logout" method="post" class="d-grid">
+                <button type="submit" class="kw-btn kw-btn-outline"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Başka hesapla giriş yap</button>
+            </form>
+        }
+        else
+        {
+            <a asp-controller="Account" asp-action="Login" class="kw-btn kw-btn-primary"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> Giriş Yap</a>
+        }
+        <a asp-controller="Home" asp-action="Index" class="kw-btn kw-btn-outline">Ana sayfaya git</a>
+    </div>
+</div>

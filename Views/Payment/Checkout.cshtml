@@ -1,717 +1,296 @@
 @model dugunsalonu.ViewModels.PaymentViewModel
+@using dugunsalonu.ViewModels
 @{
-    Layout = null;
+    Layout = "~/Views/Shared/_FocusLayout.cshtml";
+    ViewData["Title"] = $"{Model.PlanDisplayName} planı — Ödeme";
+    var upgradable = Model.Events.Where(e => e.CanUpgrade).ToList();
+    var canPay = Model.SimulationEnabled && (!Model.HasEvents || upgradable.Count > 0);
+    var modelErrors = ViewData.ModelState.TryGetValue(string.Empty, out var rootEntry) ? rootEntry.Errors.Select(e => e.ErrorMessage).ToList() : new List<string>();
+    var contactMail = $"mailto:{Model.SupportEmail}?subject={Uri.EscapeDataString($"KarWed {Model.PlanDisplayName} planı satın alma")}";
+    var isSalon = Model.PlanType == dugunsalonu.Models.PlanType.SalonBusiness;
 }
-<!DOCTYPE html>
-<html lang="tr">
-<head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Güvenli Ödeme - KarWedding @Model.Plan</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+@section TopBarEnd {
+    <a class="kw-link-muted small" href="/#fiyatlandirma"><i class="bi bi-arrow-left" aria-hidden="true"></i> Planlara dön</a>
+}
+
+@section Styles {
     <style>
-        * { box-sizing: border-box; }
-        body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            background: linear-gradient(135deg, #f5f7fa 0%, #e4e8f0 100%);
-            min-height: 100vh;
-            margin: 0;
-        }
-
-        /* Top bar */
-        .secure-topbar {
-            background: white;
-            border-bottom: 1px solid #e9ecef;
-            padding: 12px 0;
-        }
-        .secure-topbar .brand {
-            font-size: 1.4rem;
-            font-weight: 800;
-            background: linear-gradient(135deg, #667eea, #764ba2);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-        .secure-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            color: #28a745;
-            font-size: 0.85rem;
-            font-weight: 600;
-        }
-
-        /* Main container */
-        .checkout-wrapper {
-            max-width: 1000px;
-            margin: 2rem auto;
-            padding: 0 1rem;
-        }
-
-        /* Summary card */
-        .summary-card {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border-radius: 20px;
-            padding: 2rem;
-            height: 100%;
-            position: relative;
-            overflow: hidden;
-        }
-        .summary-card::before {
-            content: '';
-            position: absolute;
-            top: -50%;
-            right: -50%;
-            width: 100%;
-            height: 100%;
-            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
-            pointer-events: none;
-        }
-        .plan-badge {
-            display: inline-block;
-            background: rgba(255,255,255,0.2);
-            padding: 4px 16px;
-            border-radius: 20px;
-            font-size: 0.85rem;
-            font-weight: 600;
-            margin-bottom: 1rem;
-        }
-        .price-display {
-            font-size: 3rem;
-            font-weight: 800;
-            line-height: 1;
-        }
-        .price-display .currency {
-            font-size: 1.5rem;
-            vertical-align: super;
-        }
-        .price-old {
-            text-decoration: line-through;
-            opacity: 0.6;
-            font-size: 1.1rem;
-            margin-left: 8px;
-        }
-        .feature-list {
-            list-style: none;
-            padding: 0;
-            margin: 1.5rem 0 0;
-        }
-        .feature-list li {
-            padding: 8px 0;
-            font-size: 0.95rem;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        .feature-list li i {
-            color: #90EE90;
-            font-size: 1.1rem;
-        }
-        .discount-badge {
-            display: inline-block;
-            background: #ff6b6b;
-            color: white;
-            padding: 2px 10px;
-            border-radius: 6px;
-            font-size: 0.75rem;
-            font-weight: 700;
-            margin-left: 8px;
-        }
-
-        /* Payment form card */
-        .payment-card {
-            background: white;
-            border-radius: 20px;
-            padding: 2rem;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.06);
-            border: 1px solid #e9ecef;
-        }
-
-        .form-control {
-            border-radius: 12px;
-            padding: 14px 16px;
-            border: 2px solid #e9ecef;
-            font-size: 0.95rem;
-            transition: all 0.2s;
-        }
-        .form-control:focus {
-            border-color: #764ba2;
-            box-shadow: 0 0 0 3px rgba(118, 75, 162, 0.1);
-        }
-        .form-control.is-invalid {
-            border-color: #dc3545;
-        }
-
-        .input-icon-group {
-            position: relative;
-        }
-        .input-icon-group .icon-left {
-            position: absolute;
-            left: 14px;
-            top: 50%;
-            transform: translateY(-50%);
-            color: #adb5bd;
-            z-index: 2;
-        }
-        .input-icon-group .form-control {
-            padding-left: 42px;
-        }
-        .input-icon-group .card-brand {
-            position: absolute;
-            right: 14px;
-            top: 50%;
-            transform: translateY(-50%);
-            font-size: 1.3rem;
-            color: #6c757d;
-        }
-
-        .btn-pay {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            border: none;
-            color: white;
-            padding: 16px;
-            border-radius: 14px;
-            font-weight: 700;
-            width: 100%;
-            font-size: 1.1rem;
-            transition: all 0.3s;
-            position: relative;
-            overflow: hidden;
-        }
-        .btn-pay:hover:not(:disabled) {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 25px rgba(118, 75, 162, 0.4);
-            color: white;
-        }
-        .btn-pay:disabled {
-            opacity: 0.7;
-            cursor: not-allowed;
-        }
-        .btn-pay .spinner-border {
-            display: none;
-            width: 1.2rem;
-            height: 1.2rem;
-            border-width: 2px;
-        }
-        .btn-pay.loading .spinner-border { display: inline-block; }
-        .btn-pay.loading .btn-text { display: none; }
-
-        /* Security indicators */
-        .security-strip {
-            background: #f8f9fa;
-            border: 1px solid #e9ecef;
-            border-radius: 12px;
-            padding: 12px 16px;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 1.5rem;
-        }
-        .security-strip i {
-            color: #28a745;
-            font-size: 1.2rem;
-        }
-        .security-strip span {
-            font-size: 0.85rem;
-            color: #6c757d;
-        }
-
-        .trust-badges {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 20px;
-            margin-top: 1.5rem;
-            padding-top: 1.5rem;
-            border-top: 1px solid #e9ecef;
-        }
-        .trust-badge {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            color: #6c757d;
-            font-size: 0.8rem;
-        }
-        .trust-badge i {
-            font-size: 1.1rem;
-        }
-
-        /* Steps indicator */
-        .checkout-steps {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            margin-bottom: 2rem;
-        }
-        .checkout-step {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 0.85rem;
-            color: #adb5bd;
-        }
-        .checkout-step.active {
-            color: #764ba2;
-            font-weight: 600;
-        }
-        .checkout-step.done {
-            color: #28a745;
-        }
-        .step-dot {
-            width: 28px;
-            height: 28px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.8rem;
-            font-weight: 700;
-            border: 2px solid #e9ecef;
-            color: #adb5bd;
-        }
-        .checkout-step.active .step-dot {
-            background: #764ba2;
-            border-color: #764ba2;
-            color: white;
-        }
-        .checkout-step.done .step-dot {
-            background: #28a745;
-            border-color: #28a745;
-            color: white;
-        }
-        .step-line {
-            width: 40px;
-            height: 2px;
-            background: #e9ecef;
-        }
-
-        /* Checkbox custom */
-        .form-check-input:checked {
-            background-color: #764ba2;
-            border-color: #764ba2;
-        }
-
-        /* Responsive */
-        @@media (max-width: 768px) {
-            .checkout-wrapper { margin: 1rem auto; }
-            .payment-card, .summary-card { padding: 1.5rem; }
-            .price-display { font-size: 2.2rem; }
-            .trust-badges { flex-wrap: wrap; gap: 12px; }
-        }
+        .kw-checkout { max-width: 64rem; margin: 0 auto; }
+        .kw-summary { background: linear-gradient(135deg, #4f46b8 0%, #5d3a86 100%); color: #fff; border-radius: var(--kw-radius-lg); padding: 2rem 1.75rem; }
+        .kw-summary .kw-sum-label { display: inline-block; background: rgba(255, 255, 255, .16); border-radius: 999px; padding: .3rem .85rem; font-size: .85rem; font-weight: 600; }
+        .kw-summary .kw-sum-price { font-size: 2.6rem; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+        .kw-summary ul { list-style: none; padding: 0; margin: 0; }
+        .kw-summary li { display: flex; gap: .6rem; padding: .35rem 0; color: #f1efff; }
+        .kw-summary li .bi { color: #b8f5c9; flex-shrink: 0; margin-top: .1rem; }
+        .kw-summary hr { border-color: rgba(255, 255, 255, .25); opacity: 1; }
+        .kw-summary .kw-sum-muted { color: #e2dffa; }
+        .kw-pay-card h2 { font-size: 1.15rem; font-weight: 700; color: var(--kw-dark); }
+        .kw-pay-card .form-control, .kw-pay-card .form-select { padding: .75rem .9rem; border-radius: var(--kw-radius-sm); }
+        .kw-step-label { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(var(--kw-primary-rgb), .12); color: var(--kw-primary); font-size: .85rem; font-weight: 800; margin-right: .4rem; }
     </style>
-</head>
-<body>
+}
 
-    <!-- Secure Top Bar -->
-    <div class="secure-topbar">
-        <div class="container d-flex align-items-center justify-content-between">
-            <span class="brand"><i class="bi bi-stars me-1"></i> KarWedding</span>
-            <span class="secure-badge">
-                <i class="bi bi-shield-lock-fill"></i> 256-bit SSL Güvenli Ödeme
-            </span>
-        </div>
+<div class="kw-checkout">
+    <div class="text-center mb-4">
+        <h1 class="h2 fw-bold mb-1">@Model.PlanDisplayName planını satın al</h1>
+        <p class="kw-focus-muted mb-0">Tek seferlik ödeme · seçtiğiniz tek bir etkinliğe uygulanır · abonelik yok</p>
     </div>
 
-    <div class="checkout-wrapper">
-
-        <!-- Steps -->
-        <div class="checkout-steps">
-            <div class="checkout-step done">
-                <span class="step-dot"><i class="bi bi-check"></i></span>
-                <span>Plan Seçimi</span>
-            </div>
-            <div class="step-line"></div>
-            <div class="checkout-step active">
-                <span class="step-dot">2</span>
-                <span>Ödeme</span>
-            </div>
-            <div class="step-line"></div>
-            <div class="checkout-step">
-                <span class="step-dot">3</span>
-                <span>Onay</span>
+    @if (Model.SimulationEnabled)
+    {
+        <div class="kw-demo-banner mb-4 d-flex gap-2" role="note">
+            <i class="bi bi-cone-striped fs-5" aria-hidden="true"></i>
+            <div>
+                <strong>Demo modu — gerçek ödeme alınmaz.</strong>
+                Test kartı: <code>4242 4242 4242 4242</code>, ileri tarihli bir son kullanma tarihi ve herhangi bir CVC.
+                Lütfen gerçek kart bilgilerinizi girmeyin.
             </div>
         </div>
+    }
 
-        <!-- Validation Summary -->
-        @if (!ViewData.ModelState.IsValid)
-        {
-            <div class="alert alert-danger alert-dismissible fade show rounded-3 mb-4" role="alert">
-                <i class="bi bi-exclamation-triangle-fill me-2"></i>
-                <strong>Ödeme işlemi başarısız.</strong> Lütfen bilgilerinizi kontrol edip tekrar deneyin.
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-        }
+    <div class="row g-4">
+        <!-- Sipariş özeti -->
+        <div class="col-lg-5 order-lg-2">
+            <aside class="kw-summary" aria-labelledby="summary-title">
+                <span class="kw-sum-label"><i class="bi bi-star-fill me-1" aria-hidden="true"></i> Sipariş özeti</span>
+                <h2 id="summary-title" class="h4 fw-bold mt-3 mb-2">@Model.PlanDisplayName</h2>
+                <p class="kw-sum-price mb-1">@Model.GetPrice() <small class="fs-5">TL</small></p>
+                <p class="small kw-sum-muted mb-0">Tek seferlik · etkinlik başına</p>
+                <hr />
+                <ul>
+                    <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i><span>@Model.GetUploadLimit() fotoğraf ve mesaj</span></li>
+                    <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i><span>Etkinlikten sonra @Model.GetUploadDays() gün yükleme süresi</span></li>
+                    <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i><span>Etkinlikten sonra @Model.GetStorageDays() gün saklama</span></li>
+                    @if (isSalon)
+                    {
+                        <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i><span>Misafir sayfalarında salon/firma logonuz ve adınız</span></li>
+                    }
+                    <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i><span>QR kart, onaylı yayın, canlı slayt gösterisi ve ZIP indirme</span></li>
+                </ul>
+                <hr />
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold">Toplam</span>
+                    <span class="fw-bold fs-4">@Model.GetPrice() TL</span>
+                </div>
+            </aside>
+        </div>
 
-        <div class="row g-4">
-            <!-- Payment Form -->
-            <div class="col-lg-7 order-lg-first order-last">
-                <div class="payment-card">
-                    <div class="d-flex align-items-center gap-2 mb-4">
-                        <i class="bi bi-credit-card-2-front fs-4 text-primary"></i>
-                        <h4 class="mb-0 fw-bold">Kart Bilgileri</h4>
+        <!-- Ödeme -->
+        <div class="col-lg-7 order-lg-1">
+            <div class="kw-card kw-pay-card p-4 p-md-4">
+                @if (!Model.SimulationEnabled)
+                {
+                    <div class="text-center py-3">
+                        <div class="kw-icon-badge" aria-hidden="true"><i class="bi bi-envelope-paper-heart"></i></div>
+                        <h2 class="h4">Online ödeme çok yakında</h2>
+                        <p class="kw-focus-muted">
+                            Online ödeme altyapımızı hazırlıyoruz. Şimdilik @Model.PlanDisplayName planını satın almak için bize ulaşın;
+                            planınızı etkinliğinize hemen tanımlayalım.
+                        </p>
+                        <a class="kw-btn kw-btn-primary" href="@contactMail"><i class="bi bi-envelope" aria-hidden="true"></i> @Model.SupportEmail</a>
+                        <p class="small kw-focus-muted mt-3 mb-0">E-postanızda hesabınıza kayıtlı e-posta adresini ve plan uygulanacak etkinliği belirtmeniz yeterli.</p>
                     </div>
-
-                    <!-- Security Strip -->
-                    <div class="security-strip">
-                        <i class="bi bi-lock-fill"></i>
-                        <span>Kart bilgileriniz 256-bit SSL şifreleme ile korunmaktadır. Bilgileriniz sunucularımızda saklanmaz.</span>
-                    </div>
-
-                    <form asp-action="ProcessPayment" asp-controller="Payment" method="post" id="paymentForm">
-                        @Html.AntiForgeryToken()
+                }
+                else
+                {
+                    <form asp-action="ProcessPayment" asp-controller="Payment" method="post" id="paymentForm" novalidate autocomplete="on">
                         <input type="hidden" asp-for="Plan" />
 
-                        <!-- Card Holder Name -->
-                        <div class="mb-3">
-                            <label asp-for="CardHolderName" class="form-label text-muted small fw-semibold">Kart Üzerindeki İsim</label>
-                            <div class="input-icon-group">
-                                <i class="bi bi-person icon-left"></i>
-                                <input asp-for="CardHolderName" class="form-control" placeholder="Ad Soyad" autocomplete="cc-name" />
-                            </div>
-                            <span asp-validation-for="CardHolderName" class="text-danger small"></span>
-                        </div>
-
-                        <!-- Card Number -->
-                        <div class="mb-3">
-                            <label asp-for="CardNumber" class="form-label text-muted small fw-semibold">Kart Numarası</label>
-                            <div class="input-icon-group">
-                                <i class="bi bi-credit-card icon-left"></i>
-                                <input asp-for="CardNumber" class="form-control" id="cardNumber"
-                                       placeholder="0000 0000 0000 0000" maxlength="19"
-                                       inputmode="numeric" autocomplete="cc-number" />
-                                <span class="card-brand" id="cardBrand"></span>
-                            </div>
-                            <span asp-validation-for="CardNumber" class="text-danger small"></span>
-                        </div>
-
-                        <!-- Expiry & CVC -->
-                        <div class="row mb-3">
-                            <div class="col-6">
-                                <label asp-for="ExpiryDate" class="form-label text-muted small fw-semibold">Son Kullanma Tarihi</label>
-                                <div class="input-icon-group">
-                                    <i class="bi bi-calendar3 icon-left"></i>
-                                    <input asp-for="ExpiryDate" class="form-control" id="expiryDate"
-                                           placeholder="AA/YY" maxlength="5"
-                                           inputmode="numeric" autocomplete="cc-exp" />
-                                </div>
-                                <span asp-validation-for="ExpiryDate" class="text-danger small"></span>
-                            </div>
-                            <div class="col-6">
-                                <label asp-for="Cvc" class="form-label text-muted small fw-semibold">CVC / CVV</label>
-                                <div class="input-icon-group">
-                                    <i class="bi bi-shield-lock icon-left"></i>
-                                    <input asp-for="Cvc" class="form-control" id="cvcInput"
-                                           placeholder="123" maxlength="4"
-                                           inputmode="numeric" autocomplete="cc-csc" />
-                                </div>
-                                <span asp-validation-for="Cvc" class="text-danger small"></span>
-                            </div>
-                        </div>
-
-                        <!-- Terms Checkbox -->
-                        <div class="form-check mb-4">
-                            <input asp-for="AcceptTerms" class="form-check-input" type="checkbox" id="acceptTerms" />
-                            <label class="form-check-label small text-muted" for="acceptTerms">
-                                <a href="#" class="text-decoration-underline" data-bs-toggle="modal" data-bs-target="#termsModal">Ödeme koşullarını</a> ve
-                                <a href="#" class="text-decoration-underline" data-bs-toggle="modal" data-bs-target="#termsModal">iade politikasını</a> okudum, kabul ediyorum.
-                            </label>
-                            <br />
-                            <span asp-validation-for="AcceptTerms" class="text-danger small"></span>
-                        </div>
-
-                        <!-- Pay Button -->
-                        <button type="submit" class="btn btn-pay" id="payButton">
-                            <span class="btn-text">
-                                <i class="bi bi-lock-fill me-2"></i>@Model.GetPrice() TL Güvenli Ödeme Yap
-                            </span>
-                            <span class="spinner-border spinner-border-sm text-white" role="status"></span>
-                        </button>
-
-                        <div class="text-center mt-3">
-                            <a href="/Home/Index#pricing" class="text-muted small text-decoration-none">
-                                <i class="bi bi-arrow-left me-1"></i> İptal et ve geri dön
-                            </a>
-                        </div>
-
-                        <!-- Trust Badges -->
-                        <div class="trust-badges">
-                            <div class="trust-badge">
-                                <i class="bi bi-shield-check text-success"></i>
-                                <span>Güvenli Ödeme</span>
-                            </div>
-                            <div class="trust-badge">
-                                <i class="bi bi-lock text-primary"></i>
-                                <span>SSL Şifreleme</span>
-                            </div>
-                            <div class="trust-badge">
-                                <i class="bi bi-credit-card text-info"></i>
-                                <span>Visa / Mastercard</span>
-                            </div>
-                            <div class="trust-badge">
-                                <i class="bi bi-arrow-repeat text-warning"></i>
-                                <span>14 Gün İade</span>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-            </div>
-
-            <!-- Order Summary -->
-            <div class="col-lg-5 order-lg-last order-first">
-                <div class="summary-card">
-                    <div class="plan-badge">
-                        <i class="bi bi-star-fill me-1"></i> @Model.Plan Planı
-                    </div>
-
-                    <div class="mb-3">
-                        <div class="price-display">
-                            @Model.GetPrice() <span class="currency">TL</span>
-                            @if (!string.IsNullOrEmpty(Model.GetOldPrice()))
-                            {
-                                <span class="price-old">@Model.GetOldPrice() TL</span>
-                            }
-                        </div>
-                        @if (!string.IsNullOrEmpty(Model.GetOldPrice()))
+                        @if (modelErrors.Count > 0)
                         {
-                            <span class="discount-badge">
-                                <i class="bi bi-tag-fill me-1"></i>
-                                İNDİRİMLİ
-                            </span>
+                            <div class="alert alert-danger small" role="alert">
+                                @foreach (var error in modelErrors)
+                                {
+                                    <div>@error</div>
+                                }
+                            </div>
                         }
-                    </div>
+                        else if (!ViewData.ModelState.IsValid)
+                        {
+                            <div class="alert alert-danger small" role="alert">
+                                <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>
+                                Ödeme tamamlanamadı. Lütfen işaretli alanları kontrol edin. Güvenliğiniz için kart numarası ve CVC yeniden istenir.
+                            </div>
+                        }
 
-                    <p class="opacity-75 small mb-0">Tek seferlik ödeme, abonelik yok</p>
+                        <!-- 1. Etkinlik -->
+                        <h2 class="mb-3"><span class="kw-step-label">1</span>Plan uygulanacak etkinlik</h2>
+                        @if (Model.HasEvents)
+                        {
+                            if (upgradable.Count == 0)
+                            {
+                                <div class="alert alert-warning small" role="status">
+                                    Tüm etkinlikleriniz zaten @Model.PlanDisplayName veya daha üst bir planda.
+                                    Yeni bir etkinlik için önce <a asp-controller="Admin" asp-action="CreateEvent">etkinliği oluşturun</a>, ardından buradan yükseltin.
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="mb-1">
+                                    <label asp-for="EventId" class="form-label fw-semibold small">Etkinlik</label>
+                                    <select asp-for="EventId" class="form-select" required>
+                                        <option value="">Etkinlik seçin…</option>
+                                        @foreach (var e in Model.Events)
+                                        {
+                                            var label = $"{e.Name} — {e.EventDate:dd.MM.yyyy} ({PlanConfig.DisplayName(e.CurrentPlan)})";
+                                            if (e.CanUpgrade)
+                                            {
+                                                <option value="@e.Id">@label</option>
+                                            }
+                                            else
+                                            {
+                                                <option value="@e.Id" disabled>@label — zaten bu planda veya üstünde</option>
+                                            }
+                                        }
+                                    </select>
+                                    <span asp-validation-for="EventId" class="text-danger small d-block mt-1"></span>
+                                </div>
+                                <p class="form-text mb-4">
+                                    Yeni bir etkinlik için mi? Önce <a asp-controller="Admin" asp-action="CreateEvent">etkinliği oluşturun</a>, sonra buradan yükseltin.
+                                </p>
+                            }
+                        }
+                        else
+                        {
+                            <div class="alert alert-info small mb-4" role="status">
+                                <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+                                Henüz bir etkinliğiniz yok. Plan, ödemeden sonra oluşturacağınız <strong>ilk etkinliğe otomatik olarak</strong> tanımlanacak.
+                            </div>
+                            if (Model.PendingPlan.HasValue)
+                            {
+                                <div class="alert alert-warning small mb-4" role="status">
+                                    Etkinliğe bağlanmayı bekleyen bir <strong>@PlanConfig.DisplayName(Model.PendingPlan.Value)</strong> satın alımınız zaten var.
+                                    Tekrar ödeme yapmadan önce <a asp-controller="Onboarding" asp-action="Welcome">etkinliğinizi oluşturun</a>.
+                                </div>
+                            }
+                        }
 
-                    <hr style="opacity: 0.2" />
+                        @if (canPay)
+                        {
+                            <!-- 2. Kart -->
+                            <h2 class="mb-3"><span class="kw-step-label">2</span>Kart bilgileri</h2>
+                            <div class="mb-3">
+                                <label asp-for="CardHolderName" class="form-label fw-semibold small">Kart üzerindeki isim</label>
+                                <input asp-for="CardHolderName" class="form-control" autocomplete="cc-name" maxlength="60" required />
+                                <span asp-validation-for="CardHolderName" class="text-danger small d-block mt-1"></span>
+                            </div>
+                            <div class="mb-3">
+                                <label asp-for="CardNumber" class="form-label fw-semibold small">Kart numarası</label>
+                                <input asp-for="CardNumber" class="form-control" id="cardNumber" placeholder="0000 0000 0000 0000"
+                                       inputmode="numeric" autocomplete="cc-number" maxlength="19" required />
+                                <span asp-validation-for="CardNumber" class="text-danger small d-block mt-1"></span>
+                            </div>
+                            <div class="row g-3 mb-3">
+                                <div class="col-6">
+                                    <label asp-for="ExpiryDate" class="form-label fw-semibold small">Son kullanma (AA/YY)</label>
+                                    <input asp-for="ExpiryDate" class="form-control" id="expiryDate" placeholder="AA/YY"
+                                           inputmode="numeric" autocomplete="cc-exp" maxlength="5" required />
+                                    <span asp-validation-for="ExpiryDate" class="text-danger small d-block mt-1"></span>
+                                </div>
+                                <div class="col-6">
+                                    <label asp-for="Cvc" class="form-label fw-semibold small">CVC</label>
+                                    <input asp-for="Cvc" class="form-control" id="cvcInput" placeholder="123" type="password"
+                                           inputmode="numeric" autocomplete="cc-csc" maxlength="4" required />
+                                    <span asp-validation-for="Cvc" class="text-danger small d-block mt-1"></span>
+                                </div>
+                            </div>
 
-                    <h6 class="fw-bold mb-3">Paketinize Dahil:</h6>
-                    <ul class="feature-list">
-                        <li>
-                            <i class="bi bi-check-circle-fill"></i>
-                            @Model.GetUploadLimit() fotoğraf, video & mesaj yükleme
-                        </li>
-                        <li>
-                            <i class="bi bi-check-circle-fill"></i>
-                            Etkinlikten @Model.GetStorageDays() gün sonraya kadar depolama
-                        </li>
-                        <li>
-                            <i class="bi bi-check-circle-fill"></i>
-                            Etkinlikten @Model.GetUploadDays() gün sonraya kadar yükleme
-                        </li>
-                        <li>
-                            <i class="bi bi-check-circle-fill"></i>
-                            Yüksek kalitede depolama
-                        </li>
-                        <li>
-                            <i class="bi bi-check-circle-fill"></i>
-                            Gelişmiş kişiselleştirme
-                        </li>
-                        <li>
-                            <i class="bi bi-check-circle-fill"></i>
-                            Limitsiz davetli
-                        </li>
-                        <li>
-                            <i class="bi bi-check-circle-fill"></i>
-                            Canlı slayt gösterisi
-                        </li>
-                            <li>
-                                <i class="bi bi-star-fill" style="color: #FFD700;"></i>
-                                Öncelikli destek
-                            </li>
-                    </ul>
+                            <div class="form-check mb-4">
+                                <input asp-for="AcceptTerms" class="form-check-input" />
+                                <label asp-for="AcceptTerms" class="form-check-label small">
+                                    <a asp-controller="Home" asp-action="DistanceSales" target="_blank" rel="noopener">Mesafeli Satış Sözleşmesi</a>'ni ve
+                                    <a asp-controller="Home" asp-action="Terms" target="_blank" rel="noopener">Kullanım Koşulları</a>'nı okudum, kabul ediyorum.
+                                    Hizmet ödeme anında etkinliğime tanımlandığı için cayma hakkımın bulunmadığını biliyorum.
+                                </label>
+                                <span asp-validation-for="AcceptTerms" class="text-danger small d-block mt-1"></span>
+                            </div>
 
-                    <hr style="opacity: 0.2" />
-
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span class="fw-semibold">Toplam</span>
-                        <span class="fw-bold fs-4">@Model.GetPrice() TL</span>
-                    </div>
-                </div>
+                            <button type="submit" class="kw-btn kw-btn-primary kw-btn-lg w-100" id="payButton">
+                                <span class="btn-label"><i class="bi bi-lock" aria-hidden="true"></i> @Model.GetPrice() TL öde (demo)</span>
+                                <span class="btn-loading d-none"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> İşleniyor…</span>
+                            </button>
+                            <p class="small kw-focus-muted text-center mt-3 mb-0">
+                                Kart numaranız ve CVC kodunuz saklanmaz; ödeme kaydında yalnızca kartın son 4 hanesi tutulur.
+                            </p>
+                        }
+                    </form>
+                }
             </div>
         </div>
     </div>
+</div>
 
-    <!-- Terms Modal -->
-    <div class="modal fade" id="termsModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-scrollable">
-            <div class="modal-content" style="border-radius: 16px;">
-                <div class="modal-header border-0">
-                    <h5 class="modal-title fw-bold">Ödeme Koşulları ve İade Politikası</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <h6 class="fw-bold">Ödeme Koşulları</h6>
-                    <p class="small text-muted">
-                        KarWedding hizmet planları tek seferlik ödeme ile satın alınır. Ödeme yapıldıktan sonra plan
-                        hemen aktif hale gelir ve mevcut etkinliklerinize uygulanır.
-                    </p>
-
-                    <h6 class="fw-bold mt-3">İade Politikası</h6>
-                    <p class="small text-muted">
-                        Satın alma tarihinden itibaren 14 gün içinde, hizmetin kullanılmamış olması koşuluyla tam iade
-                        talep edebilirsiniz. İade talepleriniz için destek ekibimizle iletişime geçiniz.
-                    </p>
-
-                    <h6 class="fw-bold mt-3">Gizlilik ve Güvenlik</h6>
-                    <p class="small text-muted">
-                        Kart bilgileriniz 256-bit SSL şifreleme ile korunmaktadır. Kredi kartı bilgileriniz
-                        sunucularımızda saklanmaz ve üçüncü taraflarla paylaşılmaz.
-                    </p>
-                </div>
-                <div class="modal-footer border-0">
-                    <button type="button" class="btn btn-primary rounded-pill px-4" data-bs-dismiss="modal">Anladım</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+@section Scripts {
     <script>
-        document.addEventListener('DOMContentLoaded', function () {
+        (function () {
+            var form = document.getElementById('paymentForm');
+            if (!form) return;
+            var cardInput = document.getElementById('cardNumber');
+            var expiryInput = document.getElementById('expiryDate');
+            var cvcInput = document.getElementById('cvcInput');
+            var payButton = document.getElementById('payButton');
+            if (!cardInput || !payButton) return;
 
-            // ============================
-            // Card Number Formatting
-            // ============================
-            const cardInput = document.getElementById('cardNumber');
-            const cardBrand = document.getElementById('cardBrand');
-
-            cardInput.addEventListener('input', function (e) {
-                let value = e.target.value.replace(/\D/g, '');
-                value = value.substring(0, 16);
-
-                // Format with spaces
-                let formatted = '';
-                for (let i = 0; i < value.length; i++) {
-                    if (i > 0 && i % 4 === 0) formatted += ' ';
-                    formatted += value[i];
-                }
-                e.target.value = formatted;
-
-                // Detect card brand
-                if (value.startsWith('4')) {
-                    cardBrand.innerHTML = '<i class="bi bi-credit-card-2-front text-primary"></i>';
-                    cardBrand.title = 'Visa';
-                } else if (value.startsWith('5') || value.startsWith('2')) {
-                    cardBrand.innerHTML = '<i class="bi bi-credit-card-2-back text-danger"></i>';
-                    cardBrand.title = 'Mastercard';
-                } else if (value.startsWith('9')) {
-                    cardBrand.innerHTML = '<i class="bi bi-credit-card text-success"></i>';
-                    cardBrand.title = 'Troy';
-                } else {
-                    cardBrand.innerHTML = '';
-                }
+            cardInput.addEventListener('input', function () {
+                var digits = cardInput.value.replace(/\D/g, '').substring(0, 16);
+                cardInput.value = digits.replace(/(.{4})/g, '$1 ').trim();
             });
-
-            // ============================
-            // Expiry Date Formatting
-            // ============================
-            const expiryInput = document.getElementById('expiryDate');
             expiryInput.addEventListener('input', function (e) {
-                let value = e.target.value.replace(/\D/g, '');
-                if (value.length >= 2) {
-                    let month = parseInt(value.substring(0, 2));
-                    if (month > 12) month = 12;
-                    if (month < 1 && value.substring(0, 2) !== '0' && value.substring(0, 2) !== '00') month = 1;
-                    value = month.toString().padStart(2, '0') + value.substring(2);
-                }
-                if (value.length > 2) {
-                    value = value.substring(0, 2) + '/' + value.substring(2, 4);
-                }
-                e.target.value = value;
+                var digits = expiryInput.value.replace(/\D/g, '').substring(0, 4);
+                if (e.inputType && e.inputType.indexOf('delete') === 0) { expiryInput.value = expiryInput.value.substring(0, 5); return; }
+                expiryInput.value = digits.length > 2 ? digits.substring(0, 2) + '/' + digits.substring(2) : digits;
+            });
+            cvcInput.addEventListener('input', function () {
+                cvcInput.value = cvcInput.value.replace(/\D/g, '').substring(0, 4);
             });
 
-            // ============================
-            // CVC - Only digits
-            // ============================
-            const cvcInput = document.getElementById('cvcInput');
-            cvcInput.addEventListener('input', function (e) {
-                e.target.value = e.target.value.replace(/\D/g, '').substring(0, 4);
+            function holderFor(input) {
+                return form.querySelector('[data-valmsg-for="' + input.name + '"]');
+            }
+            function setError(input, message) {
+                var holder = holderFor(input);
+                if (holder) holder.textContent = message;
+                input.classList.add('is-invalid');
+                input.setAttribute('aria-invalid', 'true');
+            }
+            form.querySelectorAll('input, select').forEach(function (input) {
+                var evt = input.type === 'checkbox' || input.tagName === 'SELECT' ? 'change' : 'input';
+                input.addEventListener(evt, function () {
+                    var holder = holderFor(input);
+                    if (holder) holder.textContent = '';
+                    input.classList.remove('is-invalid');
+                    input.removeAttribute('aria-invalid');
+                });
+                var holder = input.name ? holderFor(input) : null;
+                if (holder && holder.textContent.trim()) { input.classList.add('is-invalid'); input.setAttribute('aria-invalid', 'true'); }
             });
-
-            // ============================
-            // Card Holder - Only letters and spaces
-            // ============================
-            const nameInput = document.querySelector('[name="CardHolderName"]');
-            nameInput.addEventListener('input', function (e) {
-                e.target.value = e.target.value.replace(/[^a-zA-ZçÇğĞıİöÖşŞüÜ\s]/g, '').toUpperCase();
-            });
-
-            // ============================
-            // Form Submit - Loading State
-            // ============================
-            const form = document.getElementById('paymentForm');
-            const payButton = document.getElementById('payButton');
 
             form.addEventListener('submit', function (e) {
-                // Basic client-side validation
-                const cardNum = cardInput.value.replace(/\s/g, '');
-                const expiry = expiryInput.value;
-                const cvc = cvcInput.value;
-                const name = nameInput.value.trim();
-                const terms = document.getElementById('acceptTerms').checked;
+                var ok = true;
+                var eventSelect = form.querySelector('select[name="EventId"]');
+                var name = form.querySelector('input[name="CardHolderName"]');
+                var terms = form.querySelector('input[name="AcceptTerms"][type="checkbox"]');
 
-                let hasError = false;
+                if (eventSelect && !eventSelect.value) { setError(eventSelect, 'Lütfen planın uygulanacağı etkinliği seçin.'); ok = false; }
+                if (name.value.trim().length < 3) { setError(name, 'Lütfen kart üzerindeki adı girin.'); ok = false; }
+                var digits = cardInput.value.replace(/\D/g, '');
+                if (digits.length < 15) { setError(cardInput, 'Geçerli bir kart numarası girin.'); ok = false; }
+                if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiryInput.value)) { setError(expiryInput, 'Tarihi AA/YY biçiminde girin.'); ok = false; }
+                if (!/^\d{3,4}$/.test(cvcInput.value)) { setError(cvcInput, 'CVC 3 veya 4 haneli olmalıdır.'); ok = false; }
+                if (!terms.checked) { setError(terms, 'Devam etmek için sözleşmeleri onaylamalısınız.'); ok = false; }
 
-                // Clear previous custom errors
-                document.querySelectorAll('.custom-error').forEach(el => el.remove());
-
-                if (name.length < 3) {
-                    showFieldError(nameInput, 'Lütfen geçerli bir isim giriniz.');
-                    hasError = true;
-                }
-
-                if (cardNum.length < 15) {
-                    showFieldError(cardInput, 'Kart numarası eksik.');
-                    hasError = true;
-                }
-
-                if (expiry.length < 5) {
-                    showFieldError(expiryInput, 'Son kullanma tarihi eksik.');
-                    hasError = true;
-                }
-
-                if (cvc.length < 3) {
-                    showFieldError(cvcInput, 'CVC kodu eksik.');
-                    hasError = true;
-                }
-
-                if (!terms) {
-                    showFieldError(document.getElementById('acceptTerms'), 'Koşulları kabul etmelisiniz.');
-                    hasError = true;
-                }
-
-                if (hasError) {
+                if (!ok) {
                     e.preventDefault();
+                    var first = form.querySelector('.is-invalid');
+                    if (first) first.focus();
+                    kwToast('Lütfen işaretli alanları kontrol edin.', 'error');
                     return;
                 }
-
-                // Show loading state
-                payButton.classList.add('loading');
                 payButton.disabled = true;
+                payButton.querySelector('.btn-label').classList.add('d-none');
+                payButton.querySelector('.btn-loading').classList.remove('d-none');
             });
-
-            function showFieldError(input, message) {
-                // Remove existing custom error for this field
-                const existingError = input.closest('.mb-3, .col-6, .form-check')?.querySelector('.custom-error');
-                if (existingError) existingError.remove();
-
-                const errorDiv = document.createElement('div');
-                errorDiv.className = 'text-danger small mt-1 custom-error';
-                errorDiv.textContent = message;
-                input.closest('.input-icon-group, .form-check')?.appendChild(errorDiv);
-                input.classList.add('is-invalid');
-
-                // Remove error on next input
-                input.addEventListener('input', function handler() {
-                    input.classList.remove('is-invalid');
-                    errorDiv.remove();
-                    input.removeEventListener('input', handler);
-                }, { once: true });
-            }
-        });
+        })();
     </script>
-</body>
-</html>
+}

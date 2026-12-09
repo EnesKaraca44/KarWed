@@ -1,175 +1,195 @@
+@model dugunsalonu.ViewModels.OnboardingViewModel
+@using dugunsalonu.ViewModels
 @{
-    Layout = null;
-    var type = Context.Request.Query["type"].ToString();
-    var title = "Etkinlik Adı";
-    var placeholder = "Etkinlik Adı";
-    var icon = "bi-stars";
-
-    switch(type) {
-        case "Dugun":
-        case "Nisan":
-            title = "Çift İsimleri";
-            placeholder = "Örn: Ahmet & Ayşe";
-            icon = "bi-heart-fill";
-            break;
-        case "DogumGunu":
-            title = "Doğum Günü Sahibi";
-            placeholder = "Örn: Ali'nin 1. Yaş Günü";
-            icon = "bi-gift-fill";
-            break;
-        case "Kurumsal":
-        case "Konferans":
-            title = "Etkinlik Başlığı";
-            placeholder = "Örn: Yıl Sonu Değerlendirme Toplantısı";
-            icon = "bi-briefcase-fill";
-            break;
-        default:
-            title = "Etkinlik Adı";
-            placeholder = "Örn: Mezuniyet Partisi";
-            icon = "bi-calendar-event";
-            break;
-    }
+    Layout = "~/Views/Shared/_FocusLayout.cshtml";
+    ViewData["Title"] = "Etkinlik bilgileri";
+    var pendingPlan = ViewData["PendingPlan"] as dugunsalonu.Models.PlanType?;
+    var today = dugunsalonu.Services.AppTime.Today;
+    var minDate = today.AddDays(-1).ToString("yyyy-MM-dd");
+    var maxDate = today.AddYears(3).ToString("yyyy-MM-dd");
+    var currentColor = (Model.ThemeColor ?? OnboardingViewModel.DefaultThemeColor).ToUpperInvariant();
+    var isSwatch = OnboardingViewModel.ThemeSwatches.Any(s => s.Hex.Equals(currentColor, StringComparison.OrdinalIgnoreCase));
+    var customColor = System.Text.RegularExpressions.Regex.IsMatch(currentColor, "^#[0-9A-F]{6}$") ? currentColor : OnboardingViewModel.DefaultThemeColor;
+    var previewName = string.IsNullOrWhiteSpace(Model.CoupleName) ? Model.NamePlaceholder.Replace("Örn: ", "") : Model.CoupleName;
 }
 
-<!DOCTYPE html>
-<html lang="tr">
-<head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Etkinlik Detayları - KarWedding</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+@section Styles {
     <style>
-        body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #fdbd65 100%);
-            height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin: 0;
-            color: #333;
+        .kw-swatches { display: flex; flex-wrap: wrap; gap: .6rem; }
+        .kw-swatch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+        .kw-swatch span {
+            width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+            border: 3px solid #fff; box-shadow: 0 0 0 2px var(--kw-border); cursor: pointer; color: #fff;
+            transition: box-shadow .15s ease, transform .15s ease;
         }
-
-        .details-card {
-            background: rgba(255, 255, 255, 0.95);
-            backdrop-filter: blur(10px);
-            border-radius: 24px;
-            box-shadow: 0 20px 40px rgba(0,0,0,0.15);
-            padding: 3rem;
-            text-align: center;
-            max-width: 500px;
-            width: 90%;
-            animation: slideUp 0.6s ease-out;
-        }
-
-        .icon-header {
-            width: 80px;
-            height: 80px;
-            background: linear-gradient(135deg, #fdbd65 0%, #f79d00 100%);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin: 0 auto 2rem;
-            color: white;
-            font-size: 2.5rem;
-            box-shadow: 0 10px 20px rgba(253, 189, 101, 0.4);
-        }
-
-        h2 {
-            font-weight: 700;
-            color: #1a1a1a;
-            margin-bottom: 0.5rem;
-        }
-
-        p.subtitle {
-            color: #666;
-            margin-bottom: 2rem;
-        }
-
-        .form-floating > .form-control {
-            border-radius: 12px;
-            border: 2px solid #eee;
-            padding-left: 20px;
-        }
-        
-        .form-floating > .form-control:focus {
-            border-color: #764ba2;
-            box-shadow: 0 0 0 4px rgba(118, 75, 162, 0.1);
-        }
-
-        .btn-continue {
-            background: linear-gradient(to right, #667eea, #764ba2);
-            border: none;
-            color: white;
-            padding: 1rem 2rem;
-            border-radius: 12px;
-            font-weight: 600;
-            font-size: 1.1rem;
-            width: 100%;
-            margin-top: 1.5rem;
-            transition: all 0.3s;
-        }
-
-        .btn-continue:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 20px rgba(118, 75, 162, 0.3);
-            color: white;
-        }
-
-        @@keyframes slideUp {
-            from { opacity: 0; transform: translateY(40px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        .btn-back-link {
-            color: #999;
-            text-decoration: none;
-            font-size: 0.9rem;
-            margin-top: 1.5rem;
-            display: inline-block;
-        }
-        .btn-back-link:hover {
-            color: #555;
-        }
+        .kw-swatch span .bi { opacity: 0; font-size: 1.1rem; }
+        .kw-swatch input:checked + span { box-shadow: 0 0 0 3px var(--kw-primary); transform: scale(1.05); }
+        .kw-swatch input:checked + span .bi { opacity: 1; }
+        .kw-swatch input:focus-visible + span { outline: 3px solid rgba(var(--kw-primary-rgb), .55); outline-offset: 3px; }
+        .kw-swatch-custom span { background: conic-gradient(#f44, #fd4, #4d4, #4df, #44f, #f4f, #f44); }
+        .kw-swatch-custom input[type=color] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+        .kw-swatch-custom { position: relative; }
+        .kw-preview { border: 1px dashed var(--kw-border); border-radius: var(--kw-radius); padding: 1.25rem; text-align: center; background: #fffdf8; }
+        .kw-preview-name { font-family: Georgia, 'Times New Roman', serif; font-size: 1.6rem; font-weight: 700; line-height: 1.2; word-break: break-word; }
+        .kw-preview-line { height: 2px; width: 60px; margin: .6rem auto; border-radius: 2px; }
+        .kw-preview-qr { width: 56px; height: 56px; margin: .4rem auto 0; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 2rem; }
     </style>
-</head>
-<body>
+}
 
-    <div class="details-card">
-        <div class="icon-header">
-            <i class="bi @icon"></i>
-        </div>
-        
-        <h2>Son bir adım!</h2>
-        <p class="subtitle">Etkinliğin için güzel bir isim belirleyelim.</p>
-        
-        <form asp-action="CompleteSetup" method="post">
-            <!-- Hidden Fields -->
-            <input type="hidden" name="EventType" value="@type" />
-            <input type="hidden" name="ThemeColor" value="#FFFFFF" />
-            
-            <div class="form-floating mb-3 text-start">
-                <input type="text" class="form-control" id="coupleName" name="CoupleName" placeholder="@placeholder" required autofocus>
-                <label for="coupleName">@title</label>
-            </div>
+<div class="kw-focus-card mx-auto" style="max-width: 36rem;">
+    <partial name="_Steps" model="3" />
 
-            <div class="form-floating mb-3 text-start">
-                <input type="date" class="form-control" id="eventDate" name="EventDate" required value="@DateTime.Now.ToString("yyyy-MM-dd")">
-                <label for="eventDate">Etkinlik Tarihi</label>
-            </div>
-
-            <button type="submit" class="btn-continue">
-                Etkinliği Oluştur <i class="bi bi-arrow-right ms-2"></i>
-            </button>
-        </form>
-        
-        <a href="/Onboarding/SelectType" class="btn-back-link">
-            <i class="bi bi-arrow-left"></i> Geri Dön
-        </a>
+    <div class="text-center mb-4">
+        <div class="kw-icon-badge" aria-hidden="true"><i class="bi @Model.Icon"></i></div>
+        <h1 class="mb-2">Son bir adım!</h1>
+        <p class="kw-focus-muted mb-0">
+            <span class="badge rounded-pill text-bg-light border me-1">@Model.TypeDisplayName</span>
+            etkinliğiniz için birkaç bilgi yeterli.
+        </p>
     </div>
 
-</body>
-</html>
+    @if (pendingPlan.HasValue)
+    {
+        <div class="alert alert-success small d-flex gap-2" role="status">
+            <i class="bi bi-patch-check-fill fs-5" aria-hidden="true"></i>
+            <span><strong>@PlanConfig.DisplayName(pendingPlan.Value)</strong> planınız bu etkinliğe otomatik olarak tanımlanacak.</span>
+        </div>
+    }
+
+    <form asp-action="CompleteSetup" method="post" id="setupForm" novalidate>
+        <input type="hidden" asp-for="EventType" />
+
+        <div class="mb-3">
+            <label asp-for="CoupleName" class="form-label fw-semibold">@Model.NameLabel</label>
+            <input asp-for="CoupleName" class="form-control form-control-lg" placeholder="@Model.NamePlaceholder"
+                   maxlength="100" autocomplete="off" required aria-describedby="nameHint" />
+            <div id="nameHint" class="form-text">@Model.NameHint</div>
+            <span asp-validation-for="CoupleName" class="text-danger small d-block mt-1"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="EventDate" class="form-label fw-semibold">Etkinlik tarihi</label>
+            <input asp-for="EventDate" class="form-control form-control-lg" min="@minDate" max="@maxDate" required aria-describedby="dateHint" />
+            <div id="dateHint" class="form-text">Yükleme ve saklama süreleri bu tarihten itibaren hesaplanır.</div>
+            <span asp-validation-for="EventDate" class="text-danger small d-block mt-1"></span>
+        </div>
+
+        <fieldset class="mb-4">
+            <legend class="form-label fw-semibold fs-6 mb-2">Tema rengi</legend>
+            <div class="kw-swatches" role="radiogroup" aria-label="Tema rengi">
+                @foreach (var swatch in OnboardingViewModel.ThemeSwatches)
+                {
+                    var isChecked = swatch.Hex.Equals(currentColor, StringComparison.OrdinalIgnoreCase);
+                    <label class="kw-swatch" title="@swatch.Name">
+                        <input type="radio" name="ThemeColor" value="@swatch.Hex" checked="@isChecked" />
+                        <span style="background: @swatch.Hex;"><i class="bi bi-check-lg" aria-hidden="true"></i></span>
+                        <span class="visually-hidden">@swatch.Name</span>
+                    </label>
+                }
+                <label class="kw-swatch kw-swatch-custom" title="Özel renk">
+                    <input type="radio" name="ThemeColor" value="@customColor" id="customColorRadio" checked="@(!isSwatch)" />
+                    <span><i class="bi bi-check-lg" aria-hidden="true"></i></span>
+                    <span class="visually-hidden">Özel renk</span>
+                    <input type="color" id="customColorPicker" value="@customColor.ToLowerInvariant()" aria-label="Özel tema rengi seç" />
+                </label>
+            </div>
+            <span asp-validation-for="ThemeColor" class="text-danger small d-block mt-1"></span>
+            <div class="form-text">QR kartınızda ve misafir sayfalarında kullanılır. Beyaz zeminde okunaklı koyu tonlar önerilir.</div>
+        </fieldset>
+
+        <div class="kw-preview mb-4" aria-hidden="true">
+            <div class="small text-uppercase fw-semibold" style="letter-spacing: .1em; color: var(--kw-muted);">QR kart önizlemesi</div>
+            <div class="kw-preview-name mt-2" id="previewName" style="color: @customColor;">@previewName</div>
+            <div class="kw-preview-line" id="previewLine" style="background: @customColor;"></div>
+            <div class="kw-preview-qr" id="previewQr" style="color: @customColor;"><i class="bi bi-qr-code"></i></div>
+        </div>
+
+        <button type="submit" class="kw-btn kw-btn-primary kw-btn-lg kw-btn-block" id="submitBtn">
+            <span class="btn-label">Etkinliği oluştur <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
+            <span class="btn-loading d-none"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Oluşturuluyor…</span>
+        </button>
+    </form>
+
+    <div class="text-center mt-3">
+        <a class="kw-link-muted" asp-action="SelectType" asp-route-type="@Model.EventType"><i class="bi bi-arrow-left" aria-hidden="true"></i> Etkinlik türünü değiştir</a>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var form = document.getElementById('setupForm');
+            var nameInput = document.getElementById('CoupleName');
+            var dateInput = document.getElementById('EventDate');
+            var previewName = document.getElementById('previewName');
+            var previewLine = document.getElementById('previewLine');
+            var previewQr = document.getElementById('previewQr');
+            var placeholder = @Json.Serialize(previewName);
+            var customRadio = document.getElementById('customColorRadio');
+            var picker = document.getElementById('customColorPicker');
+            var submitBtn = document.getElementById('submitBtn');
+
+            function applyColor(hex) {
+                previewName.style.color = hex;
+                previewLine.style.background = hex;
+                previewQr.style.color = hex;
+            }
+
+            nameInput.addEventListener('input', function () {
+                previewName.textContent = nameInput.value.trim() || placeholder;
+            });
+
+            form.querySelectorAll('input[name="ThemeColor"]').forEach(function (radio) {
+                radio.addEventListener('change', function () { if (radio.checked) applyColor(radio.value); });
+            });
+
+            picker.addEventListener('input', function () {
+                var hex = picker.value.toUpperCase();
+                customRadio.value = hex;
+                customRadio.checked = true;
+                applyColor(hex);
+            });
+            picker.addEventListener('click', function () { customRadio.checked = true; applyColor(customRadio.value); });
+
+            function showError(input, message) {
+                var holder = input.parentElement.querySelector('[data-valmsg-for="' + input.name + '"]');
+                if (holder) holder.textContent = message;
+                input.classList.add('is-invalid');
+                input.setAttribute('aria-invalid', 'true');
+            }
+            function clearError(input) {
+                var holder = input.parentElement.querySelector('[data-valmsg-for="' + input.name + '"]');
+                if (holder) holder.textContent = '';
+                input.classList.remove('is-invalid');
+                input.removeAttribute('aria-invalid');
+            }
+            [nameInput, dateInput].forEach(function (input) {
+                input.addEventListener('input', function () { clearError(input); });
+            });
+
+            form.addEventListener('submit', function (e) {
+                var ok = true;
+                var name = nameInput.value.trim();
+                if (name.length < 2) { showError(nameInput, name.length === 0 ? 'Bu alan zorunludur.' : 'En az 2 karakter girin.'); ok = false; }
+                if (!dateInput.value) { showError(dateInput, 'Etkinlik tarihini seçin.'); ok = false; }
+                else if (dateInput.min && dateInput.value < dateInput.min) { showError(dateInput, 'Etkinlik tarihi geçmişte olamaz (en fazla 1 gün önce).'); ok = false; }
+                else if (dateInput.max && dateInput.value > dateInput.max) { showError(dateInput, 'Etkinlik tarihi en fazla 3 yıl sonrası olabilir.'); ok = false; }
+                if (!ok) {
+                    e.preventDefault();
+                    var firstInvalid = form.querySelector('.is-invalid');
+                    if (firstInvalid) firstInvalid.focus();
+                    return;
+                }
+                submitBtn.disabled = true;
+                submitBtn.querySelector('.btn-label').classList.add('d-none');
+                submitBtn.querySelector('.btn-loading').classList.remove('d-none');
+            });
+
+            // Sunucu doğrulama hatası varsa alanları işaretle
+            [nameInput, dateInput].forEach(function (input) {
+                var holder = input.parentElement.querySelector('[data-valmsg-for="' + input.name + '"]');
+                if (holder && holder.textContent.trim()) { input.classList.add('is-invalid'); input.setAttribute('aria-invalid', 'true'); }
+            });
+        })();
+    </script>
+}

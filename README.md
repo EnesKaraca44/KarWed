@@ -31,7 +31,7 @@ KarWed klasik, sıkıcı düğün salonu yönetim sistemlerinden **farklıdır.*
 - **🛡️ İçerik Moderasyonu:** Admin panelinden gelen fotoğrafların ekrana yansımadan önce onaylanıp (Approve) reddedilebilmesi.
 - **� B2B & White Label (Düğün Salonları İçin):** Düğün mekanlarının kendi logoları, isimleri ve marka renkleriyle (ThemeColor) sistemi müşterilerine sunabileceği "Salon Business" mimarisi.
 - **� Çoklu Katmanlı Abonelik (SaaS Seçenekleri):** Free, Plus, Pro ve SalonBusiness gibi farklı abonelik katmanları.
-- **💳 Online Ödeme Entegrasyonu:** (Ödeme altyapısı hazırlğı).
+- **💳 Online Ödeme Altyapısı:** Ödeme kayıtları, etkinlik bazlı plan yükseltme ve demo ödeme modu (gerçek sağlayıcı entegrasyonuna hazır).
 
 ## 🚀 Teknolojik Altyapı
 
@@ -68,6 +68,22 @@ KarWed klasik, sıkıcı düğün salonu yönetim sistemlerinden **farklıdır.*
    ```bash
    dotnet run
    ```
+
+## ⚙️ Yapılandırma (appsettings / Azure App Settings)
+
+| Ayar | Açıklama |
+|---|---|
+| `ConnectionStrings:DefaultConnection` | SQL Server bağlantısı. Uygulama açılışta migration'ları otomatik uygular (eski `EnsureCreated` veritabanları da otomatik tanınır). |
+| `App:BaseUrl` | Misafir linklerinin ve QR kodlarının kök adresi (örn. `https://karwed-2026.azurewebsites.net`). Üretimde mutlaka ayarlayın. Boşsa istek adresi, localhost'ta yerel ağ IP'si kullanılır. |
+| `App:SupportEmail` | Yasal sayfalarda ve iletişimde gösterilen destek adresi. |
+| `Payments:SimulationEnabled` | `true`: demo ödeme (gerçek para alınmaz, test kartı `4242 4242 4242 4242`). `false`: ödeme formu kapanır, "bize ulaşın" gösterilir. Gerçek sağlayıcı (iyzico/Stripe/PayTR) entegre edilene kadar canlıda dikkatli kullanın. |
+| `Email:Smtp:*`, `Email:From` | Şifre sıfırlama ve doğrulama e-postaları için SMTP. Boşsa e-postalar yalnızca loglanır. |
+| `Authentication:Google:ClientId/ClientSecret` | Doldurulursa "Google ile devam et" butonu görünür. |
+
+Diğer notlar:
+- Sağlık kontrolü: `GET /health`
+- Misafir yüklemeleri IP başına hız sınırlıdır; fotoğraflar tarayıcıda küçültülüp tek tek yüklenir, sunucuda EXIF/GPS bilgisi silinir ve önizleme üretilir.
+- Tüm saatler Türkiye saatiyle (`Services/AppTime.cs`) tutulur.
 
 ## 👨‍💻 Geliştirme ve İletişim
 
